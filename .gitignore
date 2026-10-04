@@ -1,0 +1,86 @@
+# =========================================
+# Python & Virtual Environments
+# =========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments (e.g., .venv)
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# =========================================
+# IDEs, Editors & Operating Systems
+# =========================================
+.idea/
+.vscode/
+*.swp
+*.swo
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# =========================================
+# Environment Variables & Secrets
+# =========================================
+.env
+.env.local
+.env.*.local
+
+# =========================================
+# Local Model Caches & Data Storages
+# =========================================
+# Exclude local Hugging Face model cache downloads if stored inside the repo
+.cache/
+huggingface/
+models/
+
+# Exclude local SQLite or persistent data stores if applicable
+*.sqlite
+*.db
+*.log
+logs/
+data/
+
+# =========================================
+# Docker & Container Volumes
+# =========================================
+# If you mount local directories for Qdrant or Ollama data storage
+qdrant_storage/
+ollama_storage/
+postgres_data/
+docker-compose.override.yml
