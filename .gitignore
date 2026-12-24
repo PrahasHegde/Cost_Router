@@ -74,7 +74,6 @@ models/
 *.db
 *.log
 logs/
-data/
 
 # =========================================
 # Docker & Container Volumes
@@ -84,3 +83,8 @@ qdrant_storage/
 ollama_storage/
 postgres_data/
 docker-compose.override.yml
+.ruff_cache/
+.pytest_cache/
+
+# Personal study notes
+/architecture.md

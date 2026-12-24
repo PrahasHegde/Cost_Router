@@ -1,0 +1,162 @@
+[
+  {
+    "a": "How many vacation days do full-time employees receive?",
+    "b": "How many days of vacation do full-time staff get?",
+    "equivalent": true
+  },
+  {
+    "a": "How many vacation days do full-time employees receive?",
+    "b": "What is the annual vacation allowance for full-time employees?",
+    "equivalent": true
+  },
+  {
+    "a": "When can employees work remotely?",
+    "b": "Under what conditions can employees work remotely?",
+    "equivalent": true
+  },
+  {
+    "a": "When can employees work remotely?",
+    "b": "When is remote work allowed for employees?",
+    "equivalent": true
+  },
+  {
+    "a": "What are the core hours?",
+    "b": "Which core hours apply?",
+    "equivalent": true
+  },
+  {
+    "a": "What is the home office allowance?",
+    "b": "How much is the home office allowance?",
+    "equivalent": true
+  },
+  {
+    "a": "How long must passwords be?",
+    "b": "What is the minimum password length?",
+    "equivalent": true
+  },
+  {
+    "a": "How long must passwords be?",
+    "b": "How many characters must a password have?",
+    "equivalent": true
+  },
+  {
+    "a": "What is the deadline for submitting an expense report?",
+    "b": "By when do I have to submit my expense report?",
+    "equivalent": true
+  },
+  {
+    "a": "How much can I spend on courses each year?",
+    "b": "What is my yearly learning budget?",
+    "equivalent": true
+  },
+  {
+    "a": "Is there a car allowance?",
+    "b": "Does the company provide a car allowance?",
+    "equivalent": true
+  },
+  {
+    "a": "When do I need a medical certificate?",
+    "b": "From which day of illness is a medical certificate required?",
+    "equivalent": true
+  },
+  {
+    "a": "How long is customer data kept after a contract ends?",
+    "b": "For how many years is customer data retained after the end of a contract?",
+    "equivalent": true
+  },
+  {
+    "a": "When do carried-over vacation days expire?",
+    "b": "What is the expiry date for carried-over vacation days?",
+    "equivalent": true
+  },
+  {
+    "a": "My laptop was stolen. What should I do?",
+    "b": "What do I do if my laptop gets stolen?",
+    "equivalent": true
+  },
+  {
+    "a": "Can I bring my dog to the office?",
+    "b": "Am I allowed to bring my dog to the office?",
+    "equivalent": true
+  },
+  {
+    "a": "How many vacation days do full-time employees receive?",
+    "b": "How many vacation days do part-time employees receive?",
+    "equivalent": false
+  },
+  {
+    "a": "How many vacation days do full-time employees receive?",
+    "b": "How many sick days do full-time employees receive?",
+    "equivalent": false
+  },
+  {
+    "a": "What is the meal allowance for domestic trips?",
+    "b": "What is the meal allowance for international trips?",
+    "equivalent": false
+  },
+  {
+    "a": "What is the hotel limit per night?",
+    "b": "What is the hotel limit per night in capital cities?",
+    "equivalent": false
+  },
+  {
+    "a": "How much of the health insurance premium is paid for employees?",
+    "b": "How much of the health insurance premium is paid for dependents?",
+    "equivalent": false
+  },
+  {
+    "a": "What was the bonus in 2024?",
+    "b": "What was the bonus in 2025?",
+    "equivalent": false
+  },
+  {
+    "a": "Which expenses are reimbursed?",
+    "b": "Which expenses are not reimbursed?",
+    "equivalent": false
+  },
+  {
+    "a": "How many days per week can I work from home?",
+    "b": "How many days per year can I work from another country?",
+    "equivalent": false
+  },
+  {
+    "a": "What is the home office allowance?",
+    "b": "What is the car allowance?",
+    "equivalent": false
+  },
+  {
+    "a": "When do I need a medical certificate for myself?",
+    "b": "When do I need a medical certificate for my child?",
+    "equivalent": false
+  },
+  {
+    "a": "How early must I request 5 days of vacation?",
+    "b": "How early must I request 15 days of vacation?",
+    "equivalent": false
+  },
+  {
+    "a": "Can I fly business class on a 6 hour flight?",
+    "b": "Can I fly business class on a 9 hour flight?",
+    "equivalent": false
+  },
+  {
+    "a": "How long is customer data kept?",
+    "b": "How long are passwords kept?",
+    "equivalent": false
+  },
+  {
+    "a": "What do I do if my laptop is lost?",
+    "b": "What do I do if my expense receipt is lost?",
+    "equivalent": false
+  },
+  {
+    "a": "Who approves remote work?",
+    "b": "Who approves business class flights?",
+    "equivalent": false
+  },
+  {
+    "a": "Can unused vacation days be carried over?",
+    "b": "Can unused learning budget be carried over?",
+    "equivalent": false
+  }
+]

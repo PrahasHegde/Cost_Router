@@ -1,0 +1,288 @@
+[
+  {
+    "id": "holdout_001",
+    "question": "Until when can managers take to respond to a vacation request?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "3 working days",
+        "three working days",
+        "3 days"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_002",
+    "question": "Can I go on vacation in my first month?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not",
+        "exception"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_003",
+    "question": "I am taking 4 days off. How far ahead should I ask?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "two weeks",
+        "2 weeks"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_004",
+    "question": "Which equipment do I get for working at home?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "laptop"
+      ],
+      [
+        "monitor"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_005",
+    "question": "May I print confidential documents at home?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_006",
+    "question": "I plan to work from Spain for 25 working days this year. Is that allowed?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not",
+        "exceeds"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_007",
+    "question": "How long is the probation period before benefits start?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "6 months",
+        "six months"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_008",
+    "question": "Can I lease a bicycle through the company?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "yes",
+        "may",
+        "can"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_009",
+    "question": "I have worked here for 2 years. Are my matched retirement contributions fully vested?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_010",
+    "question": "What is the hotel limit per night in a capital city?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "220"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_011",
+    "question": "Does the company reimburse alcohol?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not",
+        "never"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_012",
+    "question": "I bought something for 20 euros on a trip. Do I need a receipt?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_013",
+    "question": "When do company laptops lock themselves?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "5 minutes",
+        "five minutes"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_014",
+    "question": "What should I do with a phishing email?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "forward",
+        "forwarded"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_015",
+    "question": "My password has 12 characters. Is that long enough?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_016",
+    "question": "By what time must I report that I am ill?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "9:30"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_017",
+    "question": "How many days can I take to look after a sick child?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "10",
+        "ten"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_018",
+    "question": "My child is 13 and ill. Can I take child sick days?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_019",
+    "question": "Compare the meal allowances for domestic and international trips.",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "45"
+      ],
+      [
+        "60"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_020",
+    "question": "How much more does the company pay towards my own health premium than for dependents?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "30"
+      ]
+    ]
+  },
+  {
+    "id": "holdout_021",
+    "question": "What is the dress code?",
+    "unanswerable": true
+  },
+  {
+    "id": "holdout_022",
+    "question": "How much does the canteen lunch cost?",
+    "unanswerable": true
+  },
+  {
+    "id": "holdout_023",
+    "question": "Who founded the company?",
+    "unanswerable": true
+  },
+  {
+    "id": "holdout_024",
+    "question": "What is the bonus scheme for sales staff?",
+    "unanswerable": true
+  }
+]

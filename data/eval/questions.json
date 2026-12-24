@@ -1,0 +1,557 @@
+[
+  {
+    "id": "vacation_001",
+    "question": "How many vacation days do full-time employees receive?",
+    "expected_facts": [
+      "Full-time employees receive 25 days of paid vacation per calendar year."
+    ],
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "25"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_002",
+    "question": "How far in advance should vacation normally be requested?",
+    "expected_facts": [
+      "Vacation requests should normally be submitted at least two weeks before the requested vacation period."
+    ],
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "two weeks",
+        "2 weeks"
+      ]
+    ]
+  },
+  {
+    "id": "remote_001",
+    "question": "When can employees work remotely?",
+    "expected_facts": [
+      "Employees may work remotely when their role is suitable for remote work and their manager approves the arrangement."
+    ],
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "manager"
+      ],
+      [
+        "role",
+        "suitable"
+      ]
+    ]
+  },
+  {
+    "id": "remote_002",
+    "question": "Can employees request company equipment for remote work?",
+    "expected_facts": [
+      "Employees approved for remote work can request standard company equipment."
+    ],
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "yes",
+        "can request",
+        "may request",
+        "can"
+      ],
+      [
+        "equipment",
+        "laptop"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_001",
+    "question": "What benefits may eligible full-time employees receive?",
+    "expected_facts": [
+      "Eligible full-time employees may receive health insurance, retirement benefits, paid vacation, paid sick leave, and other benefits."
+    ],
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "health insurance"
+      ],
+      [
+        "retirement"
+      ],
+      [
+        "sick"
+      ]
+    ]
+  },
+  {
+    "id": "compare_001",
+    "question": "Compare the vacation policy with the remote work policy.",
+    "expected_facts": [
+      "The vacation policy concerns paid time off.",
+      "The remote work policy concerns working remotely.",
+      "Vacation normally requires advance submission.",
+      "Remote work requires role suitability and manager approval."
+    ],
+    "expected_sources": [
+      "vacation_policy.txt",
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "25",
+        "paid"
+      ],
+      [
+        "two weeks",
+        "2 weeks"
+      ],
+      [
+        "manager"
+      ],
+      [
+        "3 days",
+        "three days",
+        "suitable"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_003",
+    "question": "How many unused vacation days can I carry over?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "5"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_004",
+    "question": "When do carried-over vacation days expire?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "march 31"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_005",
+    "question": "I want to take 15 working days off in a row. How early must I ask?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "six weeks",
+        "6 weeks"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_006",
+    "question": "If I join on September 1, how many vacation days do I get this year?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "8 ",
+        " 8",
+        "eight"
+      ]
+    ]
+  },
+  {
+    "id": "vacation_007",
+    "question": "I have 9 unused vacation days at the end of December. How many will I lose?",
+    "expected_sources": [
+      "vacation_policy.txt"
+    ],
+    "must_include": [
+      [
+        "4 ",
+        " 4",
+        "four"
+      ]
+    ]
+  },
+  {
+    "id": "remote_003",
+    "question": "How many days per week can I work from home?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "3",
+        "three"
+      ]
+    ]
+  },
+  {
+    "id": "remote_004",
+    "question": "What are the core hours?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "10:00"
+      ],
+      [
+        "15:00"
+      ]
+    ]
+  },
+  {
+    "id": "remote_005",
+    "question": "Who has to approve working from another country, and how far ahead?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "manager"
+      ],
+      [
+        "hr",
+        "human resources"
+      ],
+      [
+        "30"
+      ]
+    ]
+  },
+  {
+    "id": "remote_006",
+    "question": "What is the home office allowance?",
+    "expected_sources": [
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "400"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_002",
+    "question": "How much of the health insurance premium does the company pay for me and for my dependents?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "80"
+      ],
+      [
+        "50"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_003",
+    "question": "How much can I spend on courses each year?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "1,500",
+        "1500"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_004",
+    "question": "My gross salary is 4000 euros per month. What is the maximum monthly retirement match in euros?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "200"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_005",
+    "question": "Is there a car allowance?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "benefits_006",
+    "question": "When are matched retirement contributions fully vested?",
+    "expected_sources": [
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "3 years",
+        "three years"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_001",
+    "question": "What is the deadline for submitting an expense report?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "30 days"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_002",
+    "question": "From what amount do I need a receipt?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "25"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_003",
+    "question": "Can I fly business class on a 6 hour flight?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "no",
+        "not"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_004",
+    "question": "Calculate the total meal allowance for a 3 day international trip.",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "180"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_005",
+    "question": "How much more per night can I spend on a hotel in a capital city than elsewhere?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "60"
+      ]
+    ]
+  },
+  {
+    "id": "expenses_006",
+    "question": "What do I get for driving 200 kilometres in my own car?",
+    "expected_sources": [
+      "expenses.md"
+    ],
+    "must_include": [
+      [
+        "60"
+      ]
+    ]
+  },
+  {
+    "id": "security_001",
+    "question": "How long must passwords be?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "14"
+      ]
+    ]
+  },
+  {
+    "id": "security_002",
+    "question": "My laptop was stolen. What do I need to do and how quickly?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "1 hour",
+        "one hour"
+      ],
+      [
+        "security"
+      ]
+    ]
+  },
+  {
+    "id": "security_003",
+    "question": "How long is customer data kept after a contract ends?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "7 years",
+        "seven years"
+      ]
+    ]
+  },
+  {
+    "id": "security_004",
+    "question": "Can I install software from the internet if I really need it?",
+    "expected_sources": [
+      "security.md"
+    ],
+    "must_include": [
+      [
+        "written approval",
+        "exception",
+        "catalogue"
+      ]
+    ]
+  },
+  {
+    "id": "sick_001",
+    "question": "When do I need a medical certificate?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "fourth",
+        "4th"
+      ]
+    ]
+  },
+  {
+    "id": "sick_002",
+    "question": "How long do I receive my full salary when I am ill?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "6 weeks",
+        "six weeks"
+      ]
+    ]
+  },
+  {
+    "id": "sick_003",
+    "question": "What happens to my vacation days if I get sick during vacation?",
+    "expected_sources": [
+      "sick_leave.txt"
+    ],
+    "must_include": [
+      [
+        "credited",
+        "returned",
+        "given back"
+      ]
+    ]
+  },
+  {
+    "id": "compare_002",
+    "question": "Compare the notification rules for sick leave, vacation and working abroad.",
+    "expected_sources": [
+      "sick_leave.txt",
+      "vacation_policy.txt",
+      "remote_work.txt"
+    ],
+    "must_include": [
+      [
+        "9:30"
+      ],
+      [
+        "two weeks",
+        "2 weeks"
+      ],
+      [
+        "30"
+      ]
+    ]
+  },
+  {
+    "id": "compare_003",
+    "question": "What is the difference between unused vacation days and unused learning budget at year end?",
+    "expected_sources": [
+      "vacation_policy.txt",
+      "benefits.txt"
+    ],
+    "must_include": [
+      [
+        "5"
+      ],
+      [
+        "not carry",
+        "doesn't carry",
+        "not carried",
+        "cannot be carried",
+        "forfeit",
+        "expire"
+      ]
+    ]
+  },
+  {
+    "id": "unanswerable_001",
+    "question": "What is the company's parental leave policy?",
+    "unanswerable": true
+  },
+  {
+    "id": "unanswerable_002",
+    "question": "Who is the chief executive officer?",
+    "unanswerable": true
+  },
+  {
+    "id": "unanswerable_003",
+    "question": "How many employees work at the company?",
+    "unanswerable": true
+  },
+  {
+    "id": "unanswerable_004",
+    "question": "What is the capital of Australia?",
+    "unanswerable": true
+  },
+  {
+    "id": "unanswerable_005",
+    "question": "Does the company offer stock options?",
+    "unanswerable": true
+  },
+  {
+    "id": "unanswerable_006",
+    "question": "How do I bake sourdough bread?",
+    "unanswerable": true
+  }
+]

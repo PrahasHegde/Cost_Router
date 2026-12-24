@@ -1,3 +1,15 @@
+.git
+.github
+.venv
+.env
+.env.*
 **/__pycache__
 **/*.pyc
-scripts/
+.pytest_cache
+.ruff_cache
+var
+scripts
+tests
+deploy
+docs
+evaluation

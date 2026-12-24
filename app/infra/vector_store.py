@@ -1,0 +1,213 @@
+"""Vector storage.
+
+The document collection answers: what knowledge is relevant?
+The cache collection answers: have we already answered an equivalent question?
+
+Every read and delete is filtered by tenant inside Qdrant. Filtering after the
+search would let one busy tenant push another tenant's results out of the top k.
+"""
+
+import re
+import threading
+import time
+from contextlib import nullcontext
+from uuid import uuid4
+
+from qdrant_client import QdrantClient
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchValue,
+    PayloadSchemaType,
+    PointStruct,
+    Range,
+    VectorParams,
+)
+
+from app.config import settings
+
+
+def _match(**fields) -> list[FieldCondition]:
+    return [
+        FieldCondition(key=key, match=MatchValue(value=value))
+        for key, value in fields.items()
+    ]
+
+
+class VectorStore:
+    def __init__(self):
+        url = settings.qdrant_url
+        self.remote = url.startswith(("http://", "https://"))
+        if self.remote:
+            self.client = QdrantClient(url=url, timeout=10)
+        elif url == ":memory:":
+            self.client = QdrantClient(location=url)
+        else:
+            self.client = QdrantClient(path=url, force_disable_check_same_thread=True)
+        # Embedded Qdrant is not safe for concurrent use.
+        self._lock = nullcontext() if self.remote else threading.RLock()
+
+        # Vectors from different embedding models are not comparable, even at
+        # equal dimensions, so each model gets its own collections.
+        suffix = re.sub(r"\W+", "_", settings.embedding_model).strip("_")
+        self.documents = f"{settings.document_collection}__{suffix}"
+        self.cache = f"{settings.cache_collection}__{suffix}"
+
+    def ensure_all(self) -> None:
+        with self._lock:
+            for name in (self.documents, self.cache):
+                if self.client.collection_exists(name):
+                    continue
+                self.client.create_collection(
+                    collection_name=name,
+                    vectors_config=VectorParams(
+                        size=settings.embedding_dimension, distance=Distance.COSINE
+                    ),
+                )
+                if self.remote:
+                    fields = ["tenant_id"]
+                    fields += ["document"] if name == self.documents else ["version"]
+                    for field in fields:
+                        self.client.create_payload_index(
+                            name, field, PayloadSchemaType.KEYWORD
+                        )
+
+    def ping(self) -> None:
+        with self._lock:
+            self.client.get_collections()
+
+    def _search(self, collection, vector, conditions, limit):
+        with self._lock:
+            return self.client.query_points(
+                collection_name=collection,
+                query=vector,
+                query_filter=Filter(must=conditions),
+                limit=limit,
+                with_payload=True,
+            ).points
+
+    def _delete(self, collection, conditions):
+        with self._lock:
+            self.client.delete(
+                collection, FilterSelector(filter=Filter(must=conditions)), wait=True
+            )
+
+    # --- Documents -------------------------------------------------------
+    def search_documents(self, tenant_id: str, vector, limit: int):
+        return self._search(
+            self.documents, vector, _match(tenant_id=tenant_id), limit
+        )
+
+    def replace_document(
+        self, tenant_id: str, document: str, points: list[tuple[list[float], dict]]
+    ) -> None:
+        """Write the new chunks first, then drop the old ones.
+
+        A failure half way leaves duplicates rather than a missing document.
+        Callers must hold db.document_lock(), or two writers would delete each
+        other's chunks.
+        """
+        revision = uuid4().hex
+        structs = [
+            PointStruct(
+                id=str(uuid4()),
+                vector=vector,
+                payload={
+                    **payload,
+                    "tenant_id": tenant_id,
+                    "document": document,
+                    "revision": revision,
+                },
+            )
+            for vector, payload in points
+        ]
+        with self._lock:
+            for start in range(0, len(structs), 128):
+                self.client.upsert(
+                    self.documents, structs[start : start + 128], wait=True
+                )
+            self.client.delete(
+                self.documents,
+                FilterSelector(
+                    filter=Filter(
+                        must=_match(tenant_id=tenant_id, document=document),
+                        must_not=_match(revision=revision),
+                    )
+                ),
+                wait=True,
+            )
+
+    def delete_document(self, tenant_id: str, document: str) -> None:
+        self._delete(self.documents, _match(tenant_id=tenant_id, document=document))
+
+    def mark_complete(self, tenant_id: str, document: str, content_hash: str) -> None:
+        with self._lock:
+            self.client.set_payload(
+                self.documents,
+                {"content_hash": content_hash},
+                points=Filter(must=_match(tenant_id=tenant_id, document=document)),
+                wait=True,
+            )
+
+    def get_document(self, tenant_id: str, document: str) -> dict | None:
+        """Chunk count and content hash of one document, or None."""
+        only = Filter(must=_match(tenant_id=tenant_id, document=document))
+        with self._lock:
+            points, _ = self.client.scroll(
+                self.documents, scroll_filter=only, limit=1, with_payload=["content_hash"]
+            )
+            if not points:
+                return None
+            chunks = self.client.count(self.documents, count_filter=only).count
+        return {"chunks": chunks, "content_hash": points[0].payload.get("content_hash")}
+
+    def list_documents(self, tenant_id: str) -> dict[str, int]:
+        """Map document name to its chunk count."""
+        found: dict[str, int] = {}
+        offset = None
+        while True:
+            with self._lock:
+                points, offset = self.client.scroll(
+                    self.documents,
+                    scroll_filter=Filter(must=_match(tenant_id=tenant_id)),
+                    limit=1000,
+                    offset=offset,
+                    with_payload=["document"],
+                )
+            for point in points:
+                name = point.payload["document"]
+                found[name] = found.get(name, 0) + 1
+            if offset is None:
+                return found
+
+    # --- Semantic cache --------------------------------------------------
+    def search_cache(self, tenant_id: str, version: str, vector, limit: int):
+        fresh = FieldCondition(key="expires_at", range=Range(gt=time.time()))
+        conditions = [*_match(tenant_id=tenant_id, version=version), fresh]
+        return self._search(self.cache, vector, conditions, limit)
+
+    def add_cache(self, vector, payload: dict) -> str:
+        entry_id = str(uuid4())
+        with self._lock:
+            self.client.upsert(
+                self.cache,
+                [PointStruct(id=entry_id, vector=vector, payload=payload)],
+                wait=True,
+            )
+        return entry_id
+
+    def delete_cache_entry(self, entry_id: str) -> None:
+        with self._lock:
+            self.client.delete(self.cache, [entry_id], wait=True)
+
+    def clear_cache(self, tenant_id: str) -> None:
+        self._delete(self.cache, _match(tenant_id=tenant_id))
+
+    def purge_expired(self) -> None:
+        expired = FieldCondition(key="expires_at", range=Range(lte=time.time()))
+        self._delete(self.cache, [expired])
+
+
+vector_store = VectorStore()

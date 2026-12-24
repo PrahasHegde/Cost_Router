@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest>=8.3
+ruff>=0.8
+# Evaluation and training
+numpy
+scikit-learn>=1.5
+scipy>=1.14
+matplotlib>=3.9

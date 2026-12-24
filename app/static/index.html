@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Cost Router</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f6f6f5; --surface: #ffffff; --line: #e3e3e1; --ink: #191919; --muted: #666666;
+  --accent: #1b64be; --on-accent: #ffffff;
+  --cache: #257de0; --small: #f47230; --large: #00b894; --none: #f2a600;
+  --good: #006c10; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --line: #333333; --ink: #efefef; --muted: #9c9c9c;
+    --accent: #84b9f3; --on-accent: #111111;
+    --cache: #338ced; --small: #e76624; --large: #00a888; --none: #d28e05;
+    --good: #5fd070; --bad: #f28b82;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1200px; margin: auto; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.bar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+main { max-width: 1200px; margin: auto; padding: 20px; display: grid; gap: 20px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+h3 { font-size: 14px; margin: 24px 0 8px; }
+input, textarea, select, button { font: inherit; color: inherit; }
+input[type=text], input[type=password], textarea, select { background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+textarea { width: 100%; resize: vertical; }
+button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.error { color: var(--bad); }
+.good { color: var(--good); }
+#answer { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+#answer .text { font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 12px; }
+.route { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.route::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+dl.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+dl.facts dt, .tile .label { color: var(--muted); font-size: 13px; }
+dl.facts dd { margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.tile .value { font-size: 26px; font-weight: 600; line-height: 1.3; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+ul.plain li span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.query { min-width: 220px; overflow-wrap: anywhere; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: 200px; }
+#chart text { fill: var(--muted); font-size: 12px; }
+#tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 0 2px 8px #0003; white-space: nowrap; }
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>RAG Cost Router</h1>
+  <label>Tenant <input type="text" id="tenant" size="12" placeholder="default" autocomplete="off"></label>
+  <label>API key <input type="password" id="key" size="18" placeholder="not required locally" autocomplete="off"></label>
+  <button id="reload">Reload</button>
+</div></header>
+<main>
+  <section>
+    <h2>Ask your documents</h2>
+    <form id="ask">
+      <textarea id="query" rows="3" maxlength="8000" aria-label="Question" placeholder="How many vacation days do full-time employees receive?" required></textarea>
+      <div class="row">
+        <button class="primary" id="send">Ask</button>
+        <label class="small"><input type="checkbox" id="usecache" checked> Use cache</label>
+        <span id="askstate" class="small muted" role="status"></span>
+      </div>
+    </form>
+    <div id="answer" hidden></div>
+  </section>
+
+  <section>
+    <h2>Documents</h2>
+    <ul class="plain" id="docs"></ul>
+    <div class="row">
+      <input type="file" id="file" accept=".txt,.md" multiple hidden>
+      <button id="upload">Add .txt or .md files</button>
+    </div>
+    <p id="docstate" class="small muted" role="status"></p>
+  </section>
+
+  <section class="wide">
+    <div class="row" style="margin:0 0 16px">
+      <h2 style="margin:0 auto 0 0">Usage</h2>
+      <label class="small muted">Period <select id="days"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label>
+    </div>
+    <p id="statstate" class="small error" role="status"></p>
+    <div class="tiles" id="tiles"></div>
+    <h3>Requests per day by route (UTC)</h3>
+    <div class="legend" id="legend"></div>
+    <div id="chart"></div>
+    <h3>Latency by route</h3>
+    <div class="scroll"><table id="latency"></table></div>
+    <h3>Recent requests</h3>
+    <div class="scroll"><table id="recent"></table></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const ROUTES = { cache: "Cache", small: "Small model", large: "Large model", none: "Declined" };
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else node.setAttribute(name, value);
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined));
+  return node;
+}
+const routeTag = r => el("span", { class: "route", style: `--c:var(--${r})` }, ROUTES[r] || r);
+const money = v => {
+  const a = Math.abs(v), sign = v < 0 ? "-$" : "$";
+  return sign + (a === 0 ? "0" : a < 0.01 ? a.toFixed(6) : a.toFixed(2));
+};
+const ms = v => v == null ? "" : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`;
+
+// Not sessionStorage.key: that is a method of Storage.
+$("tenant").value = sessionStorage.getItem("tenant") || "";
+$("key").value = sessionStorage.getItem("apiKey") || "";
+
+async function api(path, { method = "GET", body, params = {} } = {}) {
+  const tenant = $("tenant").value.trim(), key = $("key").value.trim();
+  sessionStorage.setItem("tenant", tenant); sessionStorage.setItem("apiKey", key);
+  if (tenant) body ? body.tenant_id = tenant : params.tenant_id = tenant;
+  const headers = { "Content-Type": "application/json" };
+  if (key) headers["X-API-Key"] = key;
+  const response = await fetch(`${path}?${new URLSearchParams(params)}`, { method, headers, body: body && JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join("; ") : data.detail;
+    throw new Error(detail || `Request failed (${response.status})`);
+  }
+  return data;
+}
+function say(id, message, isError = false) {
+  $(id).textContent = message;
+  $(id).classList.toggle("error", isError);
+}
+
+$("ask").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("send").disabled = true;
+  say("askstate", "Working on it. The first question can take a while as models load.");
+  try {
+    showAnswer(await api("/v1/query", { method: "POST", body: { query: $("query").value, use_cache: $("usecache").checked } }));
+    say("askstate", "");
+    loadStats();
+  } catch (error) { say("askstate", error.message, true); }
+  $("send").disabled = false;
+});
+$("query").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask").requestSubmit(); } });
+
+function showAnswer(r) {
+  const fact = (name, value) => value === null || value === undefined || value === "" ? null : el("div", {}, el("dt", {}, name), el("dd", {}, value));
+  const rate = correct => async event => {
+    const row = event.target.parentElement;
+    try {
+      const result = await api("/v1/feedback", { method: "POST", body: { request_id: r.request_id, correct } });
+      row.replaceChildren(el("span", { class: "small muted" }, result.evicted_from_cache ? "Thanks. The answer was removed from the cache." : "Thanks for the feedback."));
+      loadStats();
+    } catch (error) { row.append(el("span", { class: "small error" }, error.message)); }
+  };
+  const files = [...new Set(r.sources.map(s => s.document))];
+  $("answer").hidden = false;
+  $("answer").replaceChildren(
+    routeTag(r.route),
+    el("div", { class: "text" }, r.answer),
+    el("dl", { class: "facts" },
+      fact("Model", r.model),
+      fact("Why this route", (r.router_reason || "").replaceAll("_", " ").replaceAll(";", ", ")),
+      fact("Similarity", r.cache_similarity == null ? "" : r.cache_similarity.toFixed(3)),
+      fact("Supported by sources", r.groundedness == null ? "" : `${Math.round(r.groundedness * 100)}%`),
+      fact("Latency", ms(r.latency_ms)), fact("Cost", money(r.estimated_cost)), fact("Saved", money(r.cost_saved)),
+      fact("Sources", files.join(", "))),
+    el("div", { class: "row" }, el("button", { onclick: rate(true) }, "Correct"), el("button", { onclick: rate(false) }, "Wrong")));
+}
+
+async function loadDocs() {
+  const docs = await api("/v1/documents");
+  $("docs").replaceChildren(...docs.map(d => el("li", {},
+    el("span", {}, d.document), el("span", { class: "small muted" }, `${d.chunks} chunk${d.chunks === 1 ? "" : "s"}`),
+    el("button", { "aria-label": `Delete ${d.document}`, onclick: async () => {
+      if (!confirm(`Delete ${d.document}?`)) return;
+      try {
+        await api("/v1/documents/" + encodeURIComponent(d.document), { method: "DELETE" });
+        say("docstate", `${d.document} deleted.`); await loadDocs();
+      } catch (error) { say("docstate", error.message, true); }
+    } }, "Delete"))));
+  if (!docs.length) $("docs").append(el("li", { class: "muted" }, "No documents yet. Add some to start asking questions."));
+}
+$("upload").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  try {
+    for (const file of $("file").files) {
+      say("docstate", `Indexing ${file.name}…`);
+      const r = await api("/v1/documents", { method: "POST", body: { name: file.name, text: await file.text() } });
+      say("docstate", `${file.name}: ${r.status}.`);
+    }
+  } catch (error) { say("docstate", error.message, true); }
+  $("file").value = "";
+  loadDocs().catch(() => {});
+});
+
+function table(id, headers, rows) {
+  // Headers starting with # are numeric columns.
+  $(id).replaceChildren(
+    el("thead", {}, el("tr", {}, ...headers.map(h => el("th", { class: h[0] === "#" ? "num" : "" }, h.replace("#", ""))))),
+    el("tbody", {}, ...rows.map(row => el("tr", {}, ...row.map((cell, i) => el("td", { class: headers[i][0] === "#" ? "num" : headers[i] === "Question" ? "query" : "" }, cell ?? ""))))));
+}
+
+async function loadStats() {
+  try {
+    const s = await api("/v1/stats", { params: { days: $("days").value } });
+    say("statstate", "");
+    const t = s.totals, baseline = t.cost + t.cost_saved;
+    const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "label" }, label), el("div", { class: "value" }, value), el("div", { class: "small muted" }, note || ""));
+    $("tiles").replaceChildren(
+      tile("Requests", t.requests.toLocaleString("en")),
+      tile("Cache hit rate", t.requests ? `${Math.round(100 * t.cache_hits / t.requests)}%` : "0%", `${t.cache_hits} hits`),
+      tile("Estimated cost", money(t.cost), s.budget.daily ? `${money(s.budget.spent_today)} of ${money(s.budget.daily)} today` : "no daily budget"),
+      tile("Saved vs. large only", baseline > 0 ? `${Math.round(100 * t.cost_saved / baseline)}%` : "0%", money(t.cost_saved)),
+      tile("Escalations", String(t.escalations), "small answers retried"),
+      tile("Feedback", `${t.feedback_good} / ${t.feedback_bad}`, "correct / wrong"));
+    drawChart(s.daily);
+    table("latency", ["Route", "#Requests", "#Median", "#95th percentile"],
+      Object.keys(ROUTES).filter(r => s.latency[r]).map(r => [routeTag(r), s.latency[r].requests, ms(s.latency[r].p50_ms), ms(s.latency[r].p95_ms)]));
+    table("recent", ["Question", "Route", "Reason", "#Latency", "#Cost", "Feedback"], s.recent.map(r => [
+      r.query, routeTag(r.route), (r.router_reason || "").replaceAll("_", " ").replaceAll(";", ", "), ms(r.latency_ms), money(r.estimated_cost),
+      r.feedback_correct === null ? "" : el("span", { class: r.feedback_correct ? "good" : "error" }, r.feedback_correct ? "Correct" : "Wrong")]));
+  } catch (error) { say("statstate", error.message, true); $("statstate").classList.add("error"); }
+}
+
+function drawChart(daily) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; return n; };
+  const W = Math.max(300, $("chart").clientWidth), H = 200, left = 36, top = 12, bottom = 24, plot = H - top - bottom;
+  const total = d => Object.values(d.routes).reduce((a, b) => a + b, 0);
+  const peak = Math.max(4, ...daily.map(total));
+  const unit = 10 ** Math.floor(Math.log10(peak / 2)), step = Math.max(1, [1, 2, 5, 10].map(m => m * unit).find(s => s * 4 >= peak));
+  const max = Math.ceil(peak / step) * step, y = v => top + plot * (1 - v / max);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Requests per day by route" });
+  for (let v = 0; v <= max; v += step) {
+    root.append(svg("line", { x1: left, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)" }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, v));
+  }
+  const band = (W - left) / daily.length, bar = Math.min(24, band * 0.6), every = Math.ceil(56 / band);
+  const tip = el("div", { id: "tip", hidden: "" });
+  daily.forEach((d, i) => {
+    const x = left + band * i + (band - bar) / 2, parts = Object.keys(ROUTES).filter(r => d.routes[r]);
+    let sum = 0;
+    parts.forEach((r, k) => {
+      const y1 = y(sum), y0 = y(sum += d.routes[r]), isTop = k === parts.length - 1, h = Math.max(1, y1 - y0 - (isTop ? 0 : 2)), rad = isTop ? Math.min(4, h) : 0;
+      root.append(svg("path", { fill: `var(--${r})`, d: `M${x} ${y1}v${rad - h}q0 ${-rad} ${rad} ${-rad}h${bar - 2 * rad}q${rad} 0 ${rad} ${rad}v${h - rad}z` }));
+    });
+    if ((daily.length - 1 - i) % every === 0) root.append(svg("text", { x: Math.min(x + bar / 2, W - 18), y: H - 6, "text-anchor": "middle" }, d.date.slice(5)));
+    const hit = svg("rect", { x: left + band * i, y: 0, width: band, height: H - bottom, fill: "transparent" });
+    hit.addEventListener("pointerenter", () => {
+      tip.replaceChildren(el("strong", {}, d.date), ...(parts.length ? parts.map(r => el("div", {}, routeTag(r), ` ${d.routes[r]}`)) : [el("div", {}, "No requests")]));
+      tip.hidden = false;
+      const scale = $("chart").clientWidth / W, center = (x + bar / 2) * scale;
+      tip.style.left = Math.max(0, Math.min($("chart").clientWidth - tip.offsetWidth, center - tip.offsetWidth / 2)) + "px";
+      tip.style.top = "0";
+    });
+    hit.addEventListener("pointerleave", () => { tip.hidden = true; });
+    root.append(hit);
+  });
+  $("chart").replaceChildren(root, tip);
+}
+
+function load() { loadStats(); loadDocs().catch(error => say("docstate", error.message, true)); }
+$("legend").append(...Object.keys(ROUTES).map(routeTag));
+$("reload").addEventListener("click", load);
+$("days").addEventListener("change", loadStats);
+$("tenant").addEventListener("change", load);
+$("key").addEventListener("change", load);
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(loadStats, 200); });
+load();
+</script>
+</body>
+</html>
