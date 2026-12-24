@@ -209,7 +209,7 @@ def _run_models(
         result.tier == "large"
         or exhausted
         or not settings.escalation_enabled
-        or not should_escalate(result, grounded, documents[0]["score"])
+        or not should_escalate(result, grounded, max(d["score"] for d in documents))
     ):
         return [result], grounded, reason
     try:

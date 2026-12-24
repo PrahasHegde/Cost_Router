@@ -8,6 +8,7 @@ UI itself, also run "npm run dev" in frontend/.
 
 import argparse
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -33,5 +34,16 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.build or not (FRONTEND / "dist" / "index.html").exists():
         build_ui()
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", args.port)) == 0:
+            sys.exit(
+                f"Port {args.port} is in use. If the app is already running, open "
+                f"http://localhost:{args.port}. Otherwise choose another --port."
+            )
+    from app.config import settings
+
+    if "groq" in (settings.small_provider, settings.large_provider):
+        if not settings.groq_api_key:
+            sys.exit("Add GROQ_API_KEY to .env. Free key: https://console.groq.com/keys")
     # Embedded Qdrant locks its directory, so this is a single process.
     uvicorn.run("app.main:app", host="127.0.0.1", port=args.port)

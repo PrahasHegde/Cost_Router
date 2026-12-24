@@ -85,6 +85,14 @@ api_keys_table = Table(
     Column("revoked_at", DateTime(timezone=True)),
 )
 
+rate_limits_table = Table(
+    "rate_limits",
+    metadata,
+    Column("key", String, primary_key=True),
+    Column("window_start", Float, nullable=False),
+    Column("count", Integer, nullable=False),
+)
+
 
 def _engine_url(url: str) -> str:
     # Plain postgresql:// selects psycopg2 on SQLAlchemy 2.0; we ship psycopg 3.
@@ -111,26 +119,31 @@ if engine.dialect.name == "sqlite":
         connection.execute("PRAGMA synchronous=NORMAL")
 
 
+_SCHEMA_LOCK = 7_263_514_001  # any number that nothing else uses
+
+
 def now() -> datetime:
     return datetime.now(UTC)
 
 
 def init_db() -> None:
-    existing = set(inspect(engine).get_table_names())
-    if "requests" in existing:
-        # Upgrade a table created by an earlier release before its indexes
-        # and queries rely on the newer columns.
-        present = {c["name"] for c in inspect(engine).get_columns("requests")}
-        with engine.begin() as connection:
+    """Create or upgrade the tables. Safe when several instances start at once."""
+    with engine.begin() as connection:
+        if engine.dialect.name == "postgresql":
+            connection.execute(select(func.pg_advisory_xact_lock(_SCHEMA_LOCK)))
+        if inspect(connection).has_table("requests"):
+            # Upgrade a table created by an earlier release before its indexes
+            # and queries rely on the newer columns.
+            present = {c["name"] for c in inspect(connection).get_columns("requests")}
             for column in requests_table.columns:
                 if column.name not in present:
                     ddl = f"{column.name} {column.type.compile(engine.dialect)}"
                     if column.server_default is not None:
                         ddl += f" NOT NULL DEFAULT {column.server_default.arg}"
                     connection.execute(text(f"ALTER TABLE requests ADD COLUMN {ddl}"))
-    metadata.create_all(engine)
-    for index in requests_table.indexes:
-        index.create(engine, checkfirst=True)
+        metadata.create_all(connection)
+        for index in requests_table.indexes:
+            index.create(connection, checkfirst=True)
 
 
 def ping() -> None:
@@ -167,9 +180,13 @@ def save_feedback(request: dict, correct: bool) -> None:
 
 
 # --- Tenants -------------------------------------------------------------
-def _upsert_tenant(tenant_id: str, insert: dict, update: dict) -> None:
+def _insert(table):
     dialect = postgresql if engine.dialect.name == "postgresql" else sqlite
-    statement = dialect.insert(tenants_table).values(tenant_id=tenant_id, **insert)
+    return dialect.insert(table)
+
+
+def _upsert_tenant(tenant_id: str, insert: dict, update: dict) -> None:
+    statement = _insert(tenants_table).values(tenant_id=tenant_id, **insert)
     with engine.begin() as connection:
         connection.execute(
             statement.on_conflict_do_update(index_elements=["tenant_id"], set_=update)
@@ -211,6 +228,40 @@ def spent_today(tenant_id: str) -> float:
     )
     with engine.connect() as connection:
         return connection.execute(query).scalar() or 0.0
+
+
+# --- Rate limits ---------------------------------------------------------
+def count_request(key: str, window_seconds: int) -> tuple[int, float]:
+    """Count one request. Returns the count in this window and its seconds left.
+
+    Kept in the database, so all processes share one count and it survives a restart.
+    """
+    t = rate_limits_table.c
+    moment = now().timestamp()
+    expired = t.window_start <= moment - window_seconds
+    statement = (
+        _insert(rate_limits_table)
+        .values(key=key, window_start=moment, count=1)
+        .on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "count": case((expired, 1), else_=t.count + 1),
+                "window_start": case((expired, moment), else_=t.window_start),
+            },
+        )
+        .returning(t.count, t.window_start)
+    )
+    with engine.begin() as connection:
+        count, start = connection.execute(statement).one()
+    return count, max(0.0, start + window_seconds - moment)
+
+
+def purge_rate_limits() -> None:
+    old = now().timestamp() - 86400
+    with engine.begin() as connection:
+        connection.execute(
+            rate_limits_table.delete().where(rate_limits_table.c.window_start < old)
+        )
 
 
 _document_locks = [threading.Lock() for _ in range(64)]

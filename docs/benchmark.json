@@ -1,0 +1,296 @@
+{
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "overhead": {
+    "cache hit": {
+      "workers": 1,
+      "p50_ms": 5.611049999970419,
+      "p95_ms": 7.2978400004103605,
+      "requests_per_second": 170.83750295475002
+    },
+    "cache miss": {
+      "workers": 1,
+      "p50_ms": 27.98945000040476,
+      "p95_ms": 33.381415000303605,
+      "requests_per_second": 35.32905475712764
+    },
+    "cache hit, 8 clients": {
+      "workers": 8,
+      "p50_ms": 22.731949999979406,
+      "p95_ms": 151.13668999997574,
+      "requests_per_second": 187.38306125832648
+    },
+    "cache miss, 8 clients": {
+      "workers": 8,
+      "p50_ms": 102.97190000028422,
+      "p95_ms": 164.2968099998143,
+      "requests_per_second": 72.36089853422013
+    }
+  },
+  "retrieval": {
+    "application": {
+      "mean_passages": 4.69375,
+      "mean_characters": 1558.646875,
+      "p50_ms": 149.88239999956932,
+      "p50_ms_embeddings_only": 47.270250000110536
+    },
+    "score_floor": [
+      {
+        "floor": 0.5,
+        "answerable_declined": 0.0,
+        "unanswerable_declined": 0.0
+      },
+      {
+        "floor": 0.55,
+        "answerable_declined": 0.00625,
+        "unanswerable_declined": 0.005555555555555556
+      },
+      {
+        "floor": 0.6,
+        "answerable_declined": 0.01875,
+        "unanswerable_declined": 0.05555555555555555
+      },
+      {
+        "floor": 0.65,
+        "answerable_declined": 0.075,
+        "unanswerable_declined": 0.22777777777777777
+      },
+      {
+        "floor": 0.7,
+        "answerable_declined": 0.228125,
+        "unanswerable_declined": 0.5
+      }
+    ],
+    "chunks": 1525,
+    "chunks_per_second": 39.193272409254945,
+    "questions": 320,
+    "methods": {
+      "Embeddings, chunks of 200": {
+        "hit@1": 0.60625,
+        "hit@3": 0.771875,
+        "hit@5": 0.80625,
+        "hit@10": 0.871875,
+        "hit@5_ci": [
+          0.7625,
+          0.85
+        ],
+        "mrr@5": 0.6897395833333333
+      },
+      "Keywords (BM25)": {
+        "hit@1": 0.73125,
+        "hit@3": 0.88125,
+        "hit@5": 0.903125,
+        "hit@10": 0.93125,
+        "hit@5_ci": [
+          0.86875,
+          0.934375
+        ],
+        "mrr@5": 0.8038020833333335
+      },
+      "Keywords, exact words": {
+        "hit@1": 0.71875,
+        "hit@3": 0.8625,
+        "hit@5": 0.8875,
+        "hit@10": 0.909375,
+        "hit@5_ci": [
+          0.853125,
+          0.921875
+        ],
+        "mrr@5": 0.7906770833333334
+      },
+      "Embeddings, no instruction": {
+        "hit@1": 0.63125,
+        "hit@3": 0.83125,
+        "hit@5": 0.89375,
+        "hit@10": 0.928125,
+        "hit@5_ci": [
+          0.859375,
+          0.925
+        ],
+        "mrr@5": 0.7379687500000001
+      },
+      "Embeddings": {
+        "hit@1": 0.6375,
+        "hit@3": 0.840625,
+        "hit@5": 0.88125,
+        "hit@10": 0.9375,
+        "hit@5_ci": [
+          0.84375,
+          0.915625
+        ],
+        "mrr@5": 0.7409895833333333
+      },
+      "Hybrid": {
+        "hit@1": 0.765625,
+        "hit@3": 0.89375,
+        "hit@5": 0.91875,
+        "hit@10": 0.953125,
+        "hit@5_ci": [
+          0.8875,
+          0.946875
+        ],
+        "mrr@5": 0.8269791666666666
+      },
+      "Application (hybrid, score floor)": {
+        "hit@1": 0.7625,
+        "hit@3": 0.896875,
+        "hit@5": 0.9125,
+        "hit@5_ci": [
+          0.878125,
+          0.940625
+        ],
+        "mrr@5": 0.82515625
+      },
+      "Embeddings, chunks of 800": {
+        "hit@1": 0.628125,
+        "hit@3": 0.790625,
+        "hit@5": 0.8625,
+        "hit@10": 0.925,
+        "hit@5_ci": [
+          0.821875,
+          0.9
+        ],
+        "mrr@5": 0.7203645833333333
+      },
+      "qwen3-embedding:0.6b (study)": {
+        "hit@1": 0.64375,
+        "hit@3": 0.825,
+        "hit@5": 0.89375,
+        "hit@5_ci": [
+          0.85625,
+          0.925
+        ],
+        "mrr@5": 0.7413020833333334
+      }
+    },
+    "application_minus_embeddings_hit@1_ci": [
+      0.0875,
+      0.165625
+    ],
+    "application_minus_embeddings_hit@5_ci": [
+      0.00625,
+      0.059375
+    ]
+  },
+  "cache": {
+    "quora": {
+      "pairs": 2000,
+      "equivalent": 796,
+      "models": {
+        "BAAI/bge-small-en-v1.5": {
+          "average_precision": 0.7900825891888634,
+          "average_precision_ci": [
+            0.7592791482306062,
+            0.8229941065830684
+          ],
+          "with_guard": [
+            {
+              "threshold": 0.85,
+              "hit_rate": 0.7374371859296482,
+              "false_hits": 230,
+              "precision": 0.7184822521419829
+            },
+            {
+              "threshold": 0.9,
+              "hit_rate": 0.535175879396985,
+              "false_hits": 100,
+              "precision": 0.8098859315589354
+            },
+            {
+              "threshold": 0.95,
+              "hit_rate": 0.2776381909547739,
+              "false_hits": 32,
+              "precision": 0.8735177865612648
+            }
+          ]
+        },
+        "qwen3-embedding:0.6b": {
+          "average_precision": 0.7822887935607403,
+          "average_precision_ci": [
+            0.7510461322102207,
+            0.8171897557524251
+          ],
+          "with_guard": [
+            {
+              "threshold": 0.85,
+              "hit_rate": 0.6231155778894473,
+              "false_hits": 157,
+              "precision": 0.7595712098009189
+            },
+            {
+              "threshold": 0.9,
+              "hit_rate": 0.4221105527638191,
+              "false_hits": 72,
+              "precision": 0.8235294117647058
+            },
+            {
+              "threshold": 0.95,
+              "hit_rate": 0.18969849246231155,
+              "false_hits": 19,
+              "precision": 0.888235294117647
+            }
+          ]
+        }
+      }
+    },
+    "paws": {
+      "pairs": 1000,
+      "equivalent": 474,
+      "models": {
+        "BAAI/bge-small-en-v1.5": {
+          "average_precision": 0.6152119697825836,
+          "average_precision_ci": [
+            0.5702686581980112,
+            0.6600747765070499
+          ],
+          "with_guard": [
+            {
+              "threshold": 0.85,
+              "hit_rate": 0.9936708860759493,
+              "false_hits": 521,
+              "precision": 0.4747983870967742
+            },
+            {
+              "threshold": 0.9,
+              "hit_rate": 0.9831223628691983,
+              "false_hits": 512,
+              "precision": 0.47648261758691207
+            },
+            {
+              "threshold": 0.95,
+              "hit_rate": 0.930379746835443,
+              "false_hits": 471,
+              "precision": 0.48355263157894735
+            }
+          ]
+        },
+        "qwen3-embedding:0.6b": {
+          "average_precision": 0.7097650431178362,
+          "average_precision_ci": [
+            0.6672006766134184,
+            0.7445386901149884
+          ],
+          "with_guard": [
+            {
+              "threshold": 0.85,
+              "hit_rate": 0.9789029535864979,
+              "false_hits": 484,
+              "precision": 0.48945147679324896
+            },
+            {
+              "threshold": 0.9,
+              "hit_rate": 0.9345991561181435,
+              "false_hits": 426,
+              "precision": 0.5097813578826237
+            },
+            {
+              "threshold": 0.95,
+              "hit_rate": 0.7953586497890295,
+              "false_hits": 301,
+              "precision": 0.556047197640118
+            }
+          ]
+        }
+      }
+    }
+  }
+}

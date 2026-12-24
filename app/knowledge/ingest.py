@@ -11,10 +11,11 @@ from app.knowledge.chunking import chunk_text
 
 SUPPORTED = {".txt", ".md"}
 EMBED_BATCH = 32
+INDEX_VERSION = 2  # raise it when chunking or app/infra/keywords.py changes
 
 
 def _content_hash(text: str) -> str:
-    recipe = f"{settings.chunk_size}:{settings.chunk_overlap}:{text}"
+    recipe = f"{INDEX_VERSION}:{settings.chunk_size}:{settings.chunk_overlap}:{text}"
     return hashlib.sha256(recipe.encode()).hexdigest()
 
 

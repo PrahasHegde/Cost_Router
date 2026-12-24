@@ -10,8 +10,6 @@ re-evaluated later without running a model again.
 
 import json
 import os
-import re
-import string
 import sys
 import time
 from pathlib import Path
@@ -35,27 +33,9 @@ from app.infra.providers import provider  # noqa: E402
 from app.infra.vector_store import vector_store  # noqa: E402
 from app.knowledge.ingest import index_document  # noqa: E402
 from app.pipeline.generator import build_context, generate, same_question  # noqa: E402
-from app.pipeline.quality import is_abstention  # noqa: E402
 from app.pipeline.retriever import retrieve  # noqa: E402
 from evaluation import public_datasets
-from evaluation.public_datasets import answers_file  # noqa: E402
-
-
-def normalize(text: str) -> str:
-    """SQuAD's official normalisation: case, punctuation, articles, spaces."""
-    text = "".join(c for c in text.lower() if c not in string.punctuation)
-    return " ".join(re.sub(r"\b(a|an|the)\b", " ", text).split())
-
-
-def contains(text: str, golds: list[str]) -> bool:
-    padded = f" {normalize(text)} "
-    return any(f" {normalize(gold)} " in padded for gold in golds)
-
-
-def is_correct(question: dict, answer: str) -> bool:
-    if question["unanswerable"]:
-        return is_abstention(answer)
-    return contains(answer, question["golds"]) and not is_abstention(answer)
+from evaluation.public_datasets import answers_file, contains, is_correct  # noqa: E402
 
 
 def collect_pairs() -> None:

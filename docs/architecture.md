@@ -10,7 +10,7 @@ flowchart TD
     J -- no --> F
     C -- no --> F{Same question<br/>in progress?}
     F -- yes, wait for it --> R
-    F -- no --> D[Retrieve the tenant's chunks]
+    F -- no --> D[Retrieve the tenant's chunks<br/>by meaning and keywords]
     D -- nothing relevant --> R
     D --> T{Comparison or<br/>calculation?}
     T -- no --> S[Small model]
@@ -26,8 +26,8 @@ flowchart TD
 |---|---|
 | React (`frontend/`) | Web UI, built to static files that FastAPI serves |
 | FastAPI | API, authentication, rate limiting |
-| Qdrant | Document chunks and the semantic cache |
-| PostgreSQL | Request log, tenants, budgets, API keys |
+| Qdrant | Document chunks (embeddings and keyword vectors) and the semantic cache |
+| PostgreSQL | Request log, tenants, budgets, rate limits, API keys |
 | Groq | Both model tiers; each can use Ollama or another OpenAI-compatible API instead |
 | fastembed | Embeddings, computed on the CPU inside the API process |
 | Prometheus, Grafana | Metrics and dashboards |
@@ -35,6 +35,9 @@ flowchart TD
 Design rules:
 
 - **Tenant filters run inside the vector search**, never on its results.
+- **Two searches, one ranking.** Embeddings find meaning, BM25 finds exact words. Their ranks are
+  fused, because their scores cannot be compared. The score floor and the router still use the
+  cosine similarity.
 - **Cached answers are versioned** by document revision, prompt and models. A change
   makes older entries unreachable, including those from requests still in flight.
 - **Only verified answers are cached.** Answers that are ungrounded or say
@@ -50,6 +53,10 @@ Design rules:
 - **Rate limits of the provider are handled, not hidden.** Short ones are waited out. For
   longer ones the other model answers, and if both are used up the client is told when to
   retry.
+- **Limits hold across processes.** Rate limits are counted in the database, so replicas share
+  them and a restart does not reset them.
+- **Storage may come later than the API.** If it is unavailable at start-up, the tables are
+  created with the first request that reaches it.
 - **An answer is never lost to bookkeeping.** Failures while caching or logging are
   recorded and the response is still sent.
 

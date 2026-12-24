@@ -219,7 +219,11 @@ function AnswerCard(props: {
           aria-label="Copy answer"
           title="Copy"
           onClick={async () => {
-            await navigator.clipboard.writeText(answer.answer);
+            try {
+              await navigator.clipboard.writeText(answer.answer);
+            } catch {
+              return; // not allowed by the browser; the text can still be selected
+            }
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}

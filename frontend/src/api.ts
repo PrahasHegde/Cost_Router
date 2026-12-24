@@ -94,6 +94,9 @@ export class ApiError extends Error {
   }
 }
 
+// Local models can take minutes to load for the first question.
+const TIMEOUT_MS = 300_000;
+
 interface Options {
   method?: string;
   body?: Record<string, unknown>;
@@ -110,8 +113,14 @@ async function request<T>(path: string, { method = "GET", body, params }: Option
 
   let response: Response;
   try {
-    response = await fetch(`${path}?${query}`, { method, headers, body: body && JSON.stringify(body) });
-  } catch {
+    response = await fetch(`${path}?${query}`, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    if ((error as Error).name === "TimeoutError") throw new ApiError("The server took too long to answer.", 0);
     throw new ApiError("The server cannot be reached. Is it running?", 0);
   }
   const data = await response.json().catch(() => ({}));

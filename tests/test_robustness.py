@@ -8,6 +8,8 @@ from contextlib import nullcontext
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from app.config import settings
 from app.infra import db
@@ -19,6 +21,7 @@ from app.infra.providers import (
 )
 from app.infra.vector_store import vector_store
 from app.knowledge import ingest
+from app.main import app
 from tests.test_cache import QUESTION, ask
 
 
@@ -164,3 +167,54 @@ def test_rate_limit_message_tells_the_user_when_to_retry(indexed, monkeypatch):
     assert response.status_code == 503
     assert response.headers["retry-after"] == "864"
     assert "14 minutes" in response.json()["detail"]
+
+
+def test_dropped_connections_are_retried(monkeypatch):
+    calls = []
+
+    def reply(request):
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.ReadError("connection reset")
+        return httpx.Response(200, json={"ok": True})
+
+    model = ModelProvider()
+    model.http = httpx.Client(transport=httpx.MockTransport(reply))
+    monkeypatch.setattr("app.infra.providers.RETRY_DELAYS", (0, 0))
+    assert model._post("http://model/x", {}) == {"ok": True}
+
+
+def test_app_starts_without_storage_and_recovers(models, monkeypatch):
+    """An outage during start-up used to need a restart."""
+    down = OperationalError("connect", {}, Exception("database is down"))
+
+    def fail():
+        raise down
+
+    with monkeypatch.context() as outage:
+        outage.setattr(db, "init_db", fail)
+        with TestClient(app) as client:
+            assert client.get("/health").status_code == 200
+            assert client.get("/v1/documents").status_code == 503
+            outage.undo()
+            assert client.get("/v1/documents").status_code == 200
+
+
+def test_rate_limit_counts_every_parallel_request(client):
+    counts = parallel(lambda _: db.count_request("burst", 60)[0], range(20))
+    assert sorted(counts) == list(range(1, 21))
+
+
+def test_rate_limit_window_ends(client):
+    assert [db.count_request("short", 60)[0] for _ in range(3)] == [1, 2, 3]
+    count, seconds_left = db.count_request("short", 0)  # the window has passed
+    assert (count, seconds_left) == (1, 0)
+
+
+def test_expired_answers_are_deleted_when_new_ones_are_stored(indexed, monkeypatch):
+    purged = []
+    monkeypatch.setattr("app.pipeline.cache._last_purge", float("-inf"))
+    monkeypatch.setattr(vector_store, "purge_expired", lambda: purged.append(1))
+    ask(indexed)
+    ask(indexed, "What do full-time employees receive per calendar year?")
+    assert purged == [1]

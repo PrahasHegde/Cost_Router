@@ -1,14 +1,14 @@
 """Authentication, tenant resolution and rate limiting."""
 
+import math
 import secrets
-import threading
-import time
 from dataclasses import dataclass
 
 from fastapi import Depends, Header, HTTPException
 
 from app.config import settings
 from app.infra import db
+from app.infra.startup import prepare_storage
 
 
 @dataclass
@@ -29,6 +29,7 @@ def authenticate(
     x_api_key: str | None = Header(None),
     authorization: str | None = Header(None),
 ) -> Principal:
+    prepare_storage()
     if not settings.auth_enabled:
         return Principal(is_admin=True, tenant_id=None)
     key = x_api_key
@@ -51,32 +52,11 @@ def require_admin(principal: Principal = Depends(authenticate)) -> Principal:
     return principal
 
 
-class RateLimiter:
-    """Token bucket per tenant, held in this process."""
-
-    def __init__(self):
-        self._buckets: dict[str, tuple[float, float]] = {}
-        self._lock = threading.Lock()
-
-    def check(self, tenant_id: str) -> None:
-        limit = settings.rate_limit_per_minute
-        if limit <= 0:
-            return
-        with self._lock:
-            now = time.monotonic()
-            tokens, last = self._buckets.get(tenant_id, (float(limit), now))
-            tokens = min(limit, tokens + (now - last) * limit / 60)
-            if tokens < 1:
-                wait = int((1 - tokens) * 60 / limit) + 1
-                raise HTTPException(
-                    429, "Rate limit exceeded", headers={"Retry-After": str(wait)}
-                )
-            self._buckets[tenant_id] = (tokens - 1, now)
-            if len(self._buckets) > 10_000:
-                # A bucket idle for a minute is full again, same as a new one.
-                self._buckets = {
-                    k: v for k, v in self._buckets.items() if now - v[1] < 60
-                }
-
-
-rate_limiter = RateLimiter()
+def check_rate_limit(tenant_id: str) -> None:
+    limit = settings.rate_limit_per_minute
+    if limit <= 0:
+        return
+    count, seconds_left = db.count_request(f"tenant:{tenant_id}", window_seconds=60)
+    if count > limit:
+        wait = str(math.ceil(seconds_left) or 1)
+        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": wait})

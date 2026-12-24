@@ -48,6 +48,9 @@ and gives up 8 points of accuracy. One threshold sets this trade-off.
 
 - **Cache:** having the 4B model confirm each match cuts wrong cache hits from 82 to 42 on
   2,000 Quora question pairs. The share of duplicates found drops from 44% to 37%.
+- **Retrieval:** combining embeddings with keyword search puts the right passage first for 76%
+  of 320 SQuAD questions, against 64% with embeddings alone.
+- **Overhead:** without the language model, a repeated question takes 6 ms and a new one 28 ms.
 - **Load:** 300 requests over 37 distinct questions cost 87% less than using only the large
   model. Median latency was 16 ms and the 95th percentile 7.9 s.
 
@@ -73,7 +76,7 @@ flowchart LR
 
 1. **Cache.** A similar earlier question must pass a rule-based check for differing numbers,
    negations and opposites. A model then confirms that both questions mean the same.
-2. **Retrieval.** If no passage is relevant enough, the service declines without calling a
+2. **Retrieval.** Embeddings and keywords (BM25) are searched together. If no passage is relevant enough, the service declines without calling a
    chat model.
 3. **Routing.** Comparisons and calculations go straight to the large model, everything else
    to the small one.
@@ -86,6 +89,7 @@ The [architecture document](docs/architecture.md) has the full request flow and 
 ## Features
 
 - **Multi-tenancy:** isolated documents and caches, API keys, rate limits and daily budgets
+- **Hybrid search:** embeddings for meaning, keywords for names, codes and figures
 - **Cache invalidation:** changing a document, prompt or model retires the affected answers
 - **Concurrency safety:** document updates are locked, and identical simultaneous questions
   are answered once
@@ -193,6 +197,7 @@ Settings are environment variables, or entries in a `.env` file copied from
 | `SMALL_MODEL`, `LARGE_MODEL` | `openai/gpt-oss-20b`, `openai/gpt-oss-120b` | Model for each tier |
 | `SMALL_PROVIDER`, `LARGE_PROVIDER` | `groq` | `groq`, `ollama` or `openai` (any compatible API) |
 | `ESCALATION_THRESHOLD` | `0.25` | Lower values improve answers and raise cost. Needs token probabilities |
+| `HYBRID_SEARCH` | `true` | Search by keywords as well as embeddings. Index the documents again after a change |
 | `CACHE_SIMILARITY_THRESHOLD` | `0.90` | Minimum similarity for a cache match |
 | `CACHE_JUDGE` | `small` | Model that confirms matches: `off`, `small` or `large` |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Requests per tenant; `0` disables the limit |
@@ -232,19 +237,20 @@ app/
   knowledge/    document chunking and indexing
   infra/        database, vector store, model providers, metrics, logs
 frontend/       web UI (React, TypeScript, Vite)
-evaluation/     data collection, statistics, figures, verifier training
-scripts/        local server, ingestion, benchmarks, load test
+evaluation/     benchmarks, local study, statistics, figures, verifier training
+scripts/        local server, ingestion, model comparison, load test
 deploy/         Prometheus, Grafana, overrides for local models and GPU
 data/           sample documents and evaluation questions
 docs/           architecture, evaluation report, figures
 tests/
 ```
 
-To evaluate the service on your own data:
+To evaluate the service:
 
 ```bash
+python -m evaluation.benchmark                        # retrieval, cache, overhead; no API key
+python scripts/run_experiment.py --squad 50           # both models on SQuAD, resumable
 python scripts/run_experiment.py --documents my_docs --questions my_questions.json
-python scripts/benchmark.py --pairs my_pairs.json     # cache threshold
 python scripts/load_test.py                           # needs a running server
 ```
 
@@ -261,7 +267,8 @@ local study in about an hour on a 4 GB GPU, using Ollama.
   the check only compares the wording with the sources.
 - The bundled verifier was trained for `qwen3:1.7b`. Retrain it with
   `scripts/train_verifier.py` if you use another small model that returns token probabilities.
-- Rate limits are counted per process, not across replicas.
+- The embedded Qdrant used without Docker slows down beyond about a thousand passages. Use a
+  Qdrant server for more.
 
 ## License
 

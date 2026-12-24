@@ -18,7 +18,9 @@ LOCAL_MODELS = {
         "Instruct: Given a question, retrieve passages that answer it\nQuery: "
     ),
     "RETRIEVAL_MIN_SCORE": "0.42",
+    "HYBRID_SEARCH": "false",  # added after the study
     "CACHE_JUDGE": "large",
+    "GENERATION_TIMEOUT_SECONDS": "300",
     # Illustrative prices: the large model costs four times as much.
     "SMALL_INPUT_COST_PER_1K": "0.00005",
     "SMALL_OUTPUT_COST_PER_1K": "0.00010",

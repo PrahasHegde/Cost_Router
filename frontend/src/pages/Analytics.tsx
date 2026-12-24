@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Stats } from "../api";
 import { PageHeader, RouteTag } from "../components";
 import { duration, money, percent, reason, ROUTE_ORDER } from "../format";
@@ -9,12 +9,17 @@ export function Analytics() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
 
+  const latest = useRef(0);
+
   const load = useCallback(async () => {
+    const id = ++latest.current; // a slow answer for the old period must not win
     try {
-      setStats(await api.stats(days));
+      const result = await api.stats(days);
+      if (id !== latest.current) return;
+      setStats(result);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (id === latest.current) setError((e as Error).message);
     }
   }, [days]);
   useEffect(() => void load(), [load]);

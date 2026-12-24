@@ -6,6 +6,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from app.config import settings
 from app.infra import db
 from app.infra.providers import ProviderError, provider
+from app.infra.startup import prepare_storage
 from app.infra.vector_store import vector_store
 from app.schemas import HealthResponse
 
@@ -30,6 +31,10 @@ def ready(response: Response):
             raise ProviderError("missing models: " + ", ".join(missing))
 
     services = {}
+    try:
+        prepare_storage()
+    except Exception:
+        log.warning("storage is not prepared", exc_info=True)
     checks = {"database": db.ping, "qdrant": vector_store.ping, "models": models}
     for name, check in checks.items():
         try:

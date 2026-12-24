@@ -70,7 +70,8 @@ class ModelProvider:
         for delay in (*RETRY_DELAYS, None):
             try:
                 response = self.http.post(url, json=body, headers=headers)
-            except (httpx.ConnectError, httpx.RemoteProtocolError) as exc:
+            except (httpx.NetworkError, httpx.RemoteProtocolError) as exc:
+                # Includes idle connections that the other side has closed.
                 if delay is None:
                     raise ProviderError(f"{url} is unreachable: {exc!r}") from exc
             except httpx.HTTPError as exc:  # timeouts are not worth repeating

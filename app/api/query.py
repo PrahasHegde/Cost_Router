@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.dependencies import Principal, authenticate, rate_limiter
+from app.api.dependencies import Principal, authenticate, check_rate_limit
 from app.infra import db, metrics
 from app.infra.vector_store import vector_store
 from app.pipeline.service import answer_query
@@ -13,7 +13,7 @@ router = APIRouter(tags=["query"])
 @router.post("/query", response_model=QueryResponse, include_in_schema=False)
 def query(request: QueryRequest, principal: Principal = Depends(authenticate)):
     tenant_id = principal.resolve(request.tenant_id)
-    rate_limiter.check(tenant_id)
+    check_rate_limit(tenant_id)
     return answer_query(request.query, tenant_id, request.use_cache)
 
 

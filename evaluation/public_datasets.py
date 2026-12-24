@@ -10,10 +10,13 @@ Samples are drawn with a fixed seed. Raw data stays in var/, outside Git.
 import json
 import random
 import re
+import string
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+
+from app.pipeline.quality import is_abstention
 
 STUDY = Path("var/study")
 RAW = STUDY / "raw"
@@ -100,3 +103,21 @@ def paws():
         "paws.json", "google-research-datasets/paws", "labeled_final", "test",
         fields, 8000, 1000,
     )
+
+
+# --- Scoring answers to SQuAD questions -------------------------------------
+def normalize(text: str) -> str:
+    """SQuAD's official normalisation: case, punctuation, articles, spaces."""
+    text = "".join(c for c in text.lower() if c not in string.punctuation)
+    return " ".join(re.sub(r"\b(a|an|the)\b", " ", text).split())
+
+
+def contains(text: str, golds: list[str]) -> bool:
+    padded = f" {normalize(text)} "
+    return any(f" {normalize(gold)} " in padded for gold in golds)
+
+
+def is_correct(question: dict, answer: str) -> bool:
+    if question["unanswerable"]:
+        return is_abstention(answer)
+    return contains(answer, question["golds"]) and not is_abstention(answer)

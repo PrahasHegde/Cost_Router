@@ -2,14 +2,7 @@
 
 import re
 
-STOPWORDS = frozenset(
-    """a an and any are as at be been but by can could did do does for from had
-    has have how i if in into is it its may me might must my no not of on or our
-    shall she he should so such than that the their them then there these they
-    this those to us was we were what when where which who whom whose why will
-    with would you your about also only according based context provided
-    answer question""".split()
-)
+from app.infra.keywords import STOPWORDS
 
 NEGATIONS = frozenset(
     "not no never without cannot except excluding exclude neither nor none".split()

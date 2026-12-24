@@ -25,13 +25,12 @@ from app.pipeline.generator import build_context
 from app.pipeline.quality import groundedness, is_abstention, same_intent
 from app.pipeline.router import CostAwareRouter, vectorize
 from app.pipeline.verifier import answer_features
+from evaluation.plots import BLUE, GREEN, GREY, INK, ORANGE, percent, save, style
 from evaluation.public_datasets import STUDY, answers_file
 from evaluation.training import cross_validate
 
-FIGURES = Path("docs/figures")
 BOOTSTRAPS = 5000
 SMALL_MODELS = ("qwen3:0.6b", "qwen3:1.7b")
-BLUE, ORANGE, GREEN, GREY, INK = "#257de0", "#f47230", "#008a17", "#8a8a8a", "#191919"
 
 
 def read_jsonl(name: str) -> dict[str, dict]:
@@ -274,31 +273,6 @@ def cache_study() -> dict:
 
 
 # --- Figures -----------------------------------------------------------------
-def style(axis, title: str, x: str, y: str) -> None:
-    axis.set_title(title, loc="left", fontsize=12, color=INK, pad=12)
-    axis.set_xlabel(x)
-    axis.set_ylabel(y)
-    axis.grid(color="#e3e3e1", linewidth=0.8)
-    axis.set_axisbelow(True)
-    axis.spines[["top", "right"]].set_visible(False)
-
-
-def save(figure, name: str) -> None:
-    FIGURES.mkdir(parents=True, exist_ok=True)
-    figure.tight_layout()
-    figure.savefig(FIGURES / name, dpi=160, facecolor="white")
-    plt.close(figure)
-
-
-def percent(axis, *names: str) -> None:
-    for name in names:
-        target = getattr(axis, f"{name}axis")
-        target.set_major_formatter(matplotlib.ticker.PercentFormatter(1, decimals=0))
-        low, high = target.get_view_interval()
-        step = 0.05 if high - low < 0.4 else 0.1 if high - low < 0.7 else 0.2
-        target.set_major_locator(matplotlib.ticker.MultipleLocator(step))
-
-
 def figure_cost_quality(d, table, before, after) -> None:
     figure, axis = plt.subplots(figsize=(8, 5))
     small, large = table["Always small"], table["Always large"]

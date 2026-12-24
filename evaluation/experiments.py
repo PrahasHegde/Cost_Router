@@ -7,10 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.config import settings
-from app.infra.providers import Generation, RateLimitedError, provider
+from app.infra.providers import Generation, RateLimitedError
 from app.pipeline.cost import estimate_cost
 from app.pipeline.generator import SYSTEM_PROMPT, build_context, generate
-from app.pipeline.quality import groundedness, same_intent
+from app.pipeline.quality import groundedness
 from app.pipeline.retriever import retrieve
 from app.pipeline.router import router
 from app.pipeline.service import NO_ANSWER, should_escalate
@@ -50,12 +50,17 @@ def generate_saved(query: str, documents: list[dict], tier: str) -> tuple[Genera
     return result, latency_ms
 
 
-def run_both_tiers(questions: list[dict], tenant_id: str, progress=print) -> list[dict]:
+def run_both_tiers(
+    questions: list[dict], tenant_id: str, is_correct=is_correct, progress=print
+) -> list[dict]:
     """Answer every question with both models.
 
     Every routing strategy can then be scored from the same generations. Local
     models run one after the other, not alternately: a GPU that only fits one
     would otherwise reload weights for every question.
+
+    If a hosted model reaches its daily limit, only the questions that both have
+    answered are returned. The next run continues from there.
     """
     contexts = [retrieve(q["question"], tenant_id) for q in questions]
     rows = []
@@ -79,16 +84,21 @@ def run_both_tiers(questions: list[dict], tenant_id: str, progress=print) -> lis
         if local:
             generate("Hello", [], tier)  # keep load time out of the latency
         for question, documents, row in zip(questions, contexts, rows, strict=True):
-            row[tier] = _run(question, documents, tier)
+            try:
+                row[tier] = _run(question, documents, tier, is_correct)
+            except RateLimitedError as exc:
+                hours = exc.retry_after / 3600
+                progress(f"{tier}: daily limit reached, next request in {hours:.1f} h")
+                return
             verdict = "correct" if row[tier]["correct"] else "WRONG"
             progress(f"{tier:<6}{verdict:<8}{row['id']}", flush=True)
 
     with ThreadPoolExecutor(1 if local else 2) as pool:
         list(pool.map(run_tier, ("small", "large")))
-    return rows
+    return [row for row in rows if "small" in row and "large" in row]
 
 
-def _run(question: dict, documents: list[dict], tier: str) -> dict:
+def _run(question: dict, documents: list[dict], tier: str, is_correct) -> dict:
     if not documents:
         return {
             "answer": NO_ANSWER,
@@ -104,10 +114,22 @@ def _run(question: dict, documents: list[dict], tier: str) -> dict:
         "answer": result.answer,
         # A truncated answer is broken even if the right words are in it.
         "correct": not result.truncated and is_correct(question, result.answer),
-        "escalate": should_escalate(result, grounded, documents[0]["score"]),
+        "escalate": should_escalate(
+            result, grounded, max(d["score"] for d in documents)
+        ),
         "cost": estimate_cost(tier, result.input_tokens, result.output_tokens),
         "latency_ms": latency_ms,
     }
+
+
+def wilson(successes: int, total: int) -> list[float]:
+    """95% interval of a proportion. Unlike the textbook formula, it stays
+    sensible for small samples and near 100%."""
+    z, p = 1.96, successes / total
+    center = p + z * z / (2 * total)
+    margin = z * (p * (1 - p) / total + z * z / (4 * total * total)) ** 0.5
+    scale = 1 + z * z / total
+    return [(center - margin) / scale, (center + margin) / scale]
 
 
 def compare_strategies(rows: list[dict]) -> list[dict]:
@@ -130,10 +152,12 @@ def compare_strategies(rows: list[dict]) -> list[dict]:
     report = []
     for strategy in strategies:
         used = [(row, attempts(row, strategy)) for row in rows]
+        correct = sum(row[t[-1]]["correct"] for row, t in used)
         report.append(
             {
                 "strategy": strategy,
-                "accuracy": sum(row[t[-1]]["correct"] for row, t in used) / len(rows),
+                "accuracy": correct / len(rows),
+                "accuracy_ci": wilson(correct, len(rows)),
                 "cost": sum(row[tier]["cost"] for row, t in used for tier in t),
                 "mean_latency_ms": sum(
                     row[tier]["latency_ms"] for row, t in used for tier in t
@@ -143,36 +167,3 @@ def compare_strategies(rows: list[dict]) -> list[dict]:
             }
         )
     return report
-
-
-def sweep_cache_threshold(pairs: list[dict]) -> dict:
-    """How many paraphrases hit the cache, and how many different questions do."""
-    texts = [p["a"] for p in pairs] + [p["b"] for p in pairs]
-    vectors = provider.embed(texts)
-    scored = []
-    for index, pair in enumerate(pairs):
-        a, b = vectors[index], vectors[index + len(pairs)]
-        dot = sum(x * y for x, y in zip(a, b, strict=True))
-        norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
-        scored.append(
-            {**pair, "score": dot / norm, "guard": same_intent(pair["a"], pair["b"])}
-        )
-    same = [s for s in scored if s["equivalent"]]
-    different = [s for s in scored if not s["equivalent"]]
-    table = []
-    for step in range(70, 100, 2):
-        threshold = step / 100
-        table.append(
-            {
-                "threshold": threshold,
-                "hit_rate": sum(s["score"] >= threshold and s["guard"] for s in same)
-                / len(same),
-                "false_hits": sum(
-                    s["score"] >= threshold and s["guard"] for s in different
-                ),
-                "false_hits_without_guard": sum(
-                    s["score"] >= threshold for s in different
-                ),
-            }
-        )
-    return {"pairs": scored, "table": table}

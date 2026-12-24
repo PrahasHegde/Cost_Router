@@ -26,7 +26,7 @@ study:
 	python -m evaluation.analyze
 
 benchmark:
-	python scripts/benchmark.py
+	python -m evaluation.benchmark
 
 up:
 	docker compose up --build -d

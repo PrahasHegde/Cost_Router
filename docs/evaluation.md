@@ -6,7 +6,10 @@ in several places.
 
 The study used **local models** (Qwen3 through Ollama) because it needs thousands of calls
 and token probabilities. The application now uses larger models hosted by Groq; a smaller
-comparison with those is [at the end](#hosted-models-on-groq).
+comparison with those [follows](#hosted-models-on-groq). The benchmarks of [retrieval](#retrieval),
+the [embedding model](#choice-of-the-embedding-model) and the
+[pipeline's overhead](#overhead-of-the-pipeline) cover the current application and need no
+language model.
 
 **Findings from the local models**
 
@@ -24,6 +27,11 @@ comparison with those is [at the end](#hosted-models-on-groq).
    always using the large model and gives up 8 points of accuracy. It gets more attractive
    the further apart the two prices are.
 
+**Finding from the retrieval benchmark**
+
+5. **Embeddings alone miss passages that keywords find.** Hybrid search puts the right passage
+   first for 76% of questions instead of 64%. It is now the default.
+
 ## Setup
 
 | | |
@@ -34,7 +42,8 @@ comparison with those is [at the end](#hosted-models-on-groq).
 | Hardware | Laptop, RTX 3050 with 4 GB |
 | Prices | Illustrative: the large model costs 4 times as much per token |
 
-All 16 articles form one knowledge base, so retrieval has to find the right passage first.
+All 16 articles form one knowledge base, so retrieval has to find the right passage first. The
+study used embedding search only; hybrid search came later.
 Every question is answered once by every model. Strategies are then compared on the same
 answers, which removes random variation between them.
 
@@ -158,6 +167,64 @@ A trained classifier on word overlap, names, numbers and word order was tried as
 judge. It barely improved Quora (average precision 0.81 against 0.78) and was worse than
 plain similarity on PAWS, so it was dropped.
 
+## Retrieval
+
+A model cannot answer from a passage it never receives. This benchmark asks whether the
+passage with the answer is among those retrieved, for the 320 answerable SQuAD questions over
+1,525 passages. It calls no language model, so anyone can repeat it for free.
+
+![Retrieval](figures/retrieval.png)
+
+| Method | Ranked first | In the top 5 | 95% interval (top 5) | MRR |
+|---|---:|---:|---:|---:|
+| Embeddings, chunks of 200 characters | 60.6% | 80.6% | 76 to 85% | 0.69 |
+| Embeddings, chunks of 800 | 62.8% | 86.2% | 82 to 90% | 0.72 |
+| Embeddings, chunks of 400 | 63.7% | 88.1% | 84 to 92% | 0.74 |
+| Embeddings, 400, without the instruction | 63.1% | 89.4% | 86 to 92% | 0.74 |
+| `qwen3-embedding:0.6b`, 400 | 64.4% | 89.4% | 86 to 92% | 0.74 |
+| Keywords (BM25), 400, exact words | 71.9% | 88.8% | 85 to 92% | 0.79 |
+| Keywords (BM25), 400, word stems | 73.1% | 90.3% | 87 to 93% | 0.80 |
+| **Hybrid, as built into the application** | **76.2%** | **91.2%** | **88 to 94%** | **0.83** |
+
+MRR (mean reciprocal rank) is 1 if the right passage always comes first, and lower the further
+down it is. A passage counts if it comes from the right article and contains the answer.
+
+- **The application searched by embeddings only. This result changed that.** Keyword search is a
+  strong baseline, and the two make different mistakes. Combining them puts the right passage
+  first 12 points more often (95% interval 9 to 17) and into the top five 3.1 points more
+  often (0.6 to 5.9).
+- **How they are combined:** by reciprocal rank fusion, which adds up 1 / (60 + rank). 60 is the
+  usual constant and was not tuned here.
+- **Filler words are ignored and words reduced to their stem.** This hardly matters on SQuAD, but
+  without it the application failed on "From what amount do I need a receipt?": "receipt" did not
+  match "Receipts", and "from" and "what" decided the ranking. Of the 55 policy questions with a
+  known source, hybrid search now finds the document for all, embeddings alone for 54.
+- **SQuAD favours keywords.** Its authors wrote each question while looking at the passage and
+  reused its words. Expect a smaller gain when people phrase questions freely.
+- **Chunks of 400 characters** are clearly better than 200. The lead over 800 is within the
+  uncertainty, but 800 would double the text that every question pays for. The instruction that
+  `bge-small` expects before a question makes no measurable difference here.
+- **Better retrieval was not tested end to end.** The answers in the routing study come from
+  embedding search. Whether they improve with hybrid search needs new model calls.
+
+### When to decline without a model
+
+If no passage is similar enough, the application declines at no cost. Shown is how many of the
+500 questions that affects:
+
+| Floor | Answerable questions declined | Unanswerable questions declined |
+|---|---:|---:|
+| 0.50 | 0.0% | 0.0% |
+| **0.55** | **0.6%** | **0.6%** |
+| 0.60 | 1.9% | 5.6% |
+| 0.65 | 7.5% | 22.8% |
+| 0.70 | 22.8% | 50.0% |
+
+The default of 0.55 loses almost no answerable question, but it also catches almost none of the
+unanswerable ones here: SQuAD's are written to look answerable. A higher floor would reject
+too many good questions. The floor only stops questions about something else entirely, and the
+model has to recognise the rest.
+
 ## Under load
 
 `scripts/load_test.py` sends 300 requests from 4 parallel clients. Questions follow a Zipf
@@ -176,12 +243,30 @@ starting from an empty cache:
 rate is a property of this workload, not a promise: more distinct questions mean fewer hits.
 The large model is slow here because four clients queue for one laptop GPU.
 
+## Overhead of the pipeline
+
+The language models are replaced by instant fakes here, so this is the time the application
+itself needs. Hits repeat one question word for word; every miss is a new question that has to be
+embedded. Sample documents, SQLite and embedded Qdrant on a laptop CPU:
+
+| Request | Clients | Median | 95th percentile | Requests per second |
+|---|---:|---:|---:|---:|
+| Cache hit | 1 | 6 ms | 7 ms | 171 |
+| Cache miss | 1 | 28 ms | 33 ms | 35 |
+| Cache hit | 8 | 23 ms | 151 ms | 187 |
+| Cache miss | 8 | 103 ms | 164 ms | 72 |
+
+Next to a model call of about 350 ms, a cache miss adds little. The embedded Qdrant compares
+every passage, so its time grows with the collection: with 1,525 passages, retrieval takes
+150 ms, against 47 ms with embeddings only. Use a Qdrant server for collections of that size; it
+has an index for both searches. That setup was not measured.
+
 ## Hosted models on Groq
 
 The application's defaults are `openai/gpt-oss-20b` (small) and `openai/gpt-oss-120b` (large),
 with `bge-small-en-v1.5` for embeddings. Groq's free tier allows 100 requests per model and
 day, so this comparison uses only the 65 policy questions and not SQuAD. 41 of the questions
-had been used to adjust the routing rules.
+had been used to adjust the routing rules. It was measured before hybrid search was added.
 
 | Strategy | Correct | Cost |
 |---|---|---|
@@ -199,26 +284,35 @@ Prices are Groq's list prices in December 2026. The median answer took 0.35 s wi
 - **The trained verifier does not run**, because Groq returns no token probabilities. An
   answer escalates if it was cut off, says that nothing was found or is not supported by the
   sources. That happened to 4 of 46 small answers, all of them questions without an answer.
-- **Not measured:** the 20B model as a judge of cache matches, and a load test. Both need more
-  requests than the free tier allows.
+- **Harder questions separate the models more.** In a trial with 15 SQuAD questions the small
+  model got 10 right and the large one 12. That is far too few to conclude anything (the 95%
+  intervals are 42 to 85% and 55 to 93%), but it shows where to continue.
+- **Not measured:** SQuAD at a useful size, the 20B model as a judge of cache matches, and a load
+  test. They need more requests than the free tier allows in a day. SQuAD questions can be
+  collected over several days, see [Reproduce](#reproduce).
 
 The answers are in [results_groq.json](results_groq.json).
 
 ### Choice of the embedding model
 
-Groq has no embedding models, so a small one runs inside the application. Compared with the
-one from the study, on 1,000 Quora and 300 PAWS pairs, by average precision:
+Groq has no embedding models, so a small one runs inside the application. This compares it with
+the one from the study on 2,000 Quora and 1,000 PAWS pairs, by average precision with 95%
+intervals. The last two columns are cache matches after the intent guard and before a model
+confirms them.
 
-| Model | Quora | PAWS | Runs in |
-|---|---|---|---|
-| **`bge-small-en-v1.5`** | **0.80** | 0.64 | the API process, about 8 ms |
-| `all-MiniLM-L6-v2` | 0.79 | 0.67 | the API process, about 6 ms |
-| `qwen3-embedding:0.6b` | 0.79 | 0.75 | Ollama |
+| Model | Quora | PAWS | Duplicates found (Quora, 0.90) | False hits |
+|---|---|---|---:|---:|
+| **`bge-small-en-v1.5`** (default) | 0.79 (0.76 to 0.82) | 0.62 (0.57 to 0.66) | 54% | 100 |
+| `qwen3-embedding:0.6b` (study) | 0.78 (0.75 to 0.82) | 0.71 (0.67 to 0.74) | 42% | 72 |
 
-At a threshold of 0.90 with the intent guard, `bge-small` finds 53% of the Quora duplicates
-with 46 false hits, `qwen3-embedding` 40% with 33. It is worse at reordered words (PAWS), so
-the check by a model matters even more. On the policy questions, the right document is among
-the retrieved passages 99% of the time.
+![Embedding models for the cache](figures/cache_embeddings.png)
+
+- **On real questions the two are equally good.** At the same threshold `bge-small` finds more
+  duplicates and makes more mistakes, but both lie on the same curve. A threshold belongs to
+  one model and cannot be carried over to another.
+- **`bge-small` is worse at reordered words** (PAWS). Neither model can be trusted there, which
+  is why a model confirms each match.
+- `bge-small` needs about 8 ms per question on the CPU and no extra service.
 
 ## Limits
 
@@ -241,8 +335,14 @@ make study                # about an hour on a 4 GB GPU, resumable
 answers. The numbers are in [results.json](results.json). These commands always use the local
 models, whatever `.env` says ([local_models.py](../evaluation/local_models.py)).
 
-`python scripts/run_experiment.py` repeats the Groq comparison with the models from `.env`. It
-saves every answer, so it can continue the next day if it reaches the daily limit.
+`python -m evaluation.benchmark` measures retrieval, embedding models and overhead in about four
+minutes on a CPU, without a language model or an API key. The numbers are in
+[benchmark.json](benchmark.json). The rows for `qwen3-embedding` come from the study's files and
+are left out without them.
+
+`python scripts/run_experiment.py` repeats the Groq comparison with the models from `.env`. Add
+`--squad 200` for the first 200 SQuAD questions. Every answer is saved, so if a daily limit is
+reached, the same command continues the next day. It prints 95% intervals.
 
 Datasets: [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) (CC BY-SA 4.0),
 [Quora Question Pairs](https://huggingface.co/datasets/nyu-mll/glue) through GLUE,

@@ -17,11 +17,12 @@ class Settings(BaseSettings):
     # Setting an admin key switches authentication on for every endpoint
     # except health and metrics. It is mandatory in production.
     admin_api_key: str = ""
-    rate_limit_per_minute: int = 60  # per tenant and per process; 0 disables
+    rate_limit_per_minute: int = 60  # per tenant; 0 disables
 
     # --- Infrastructure --------------------------------------------------
     # A server URL, a local directory (embedded Qdrant) or ":memory:".
     qdrant_url: str = "http://qdrant:6333"
+    qdrant_api_key: str = ""  # if the server requires one
     # Any SQLAlchemy URL. PostgreSQL and SQLite are supported.
     postgres_url: str = "postgresql://rag:rag@postgres:5432/rag"
     ollama_url: str = "http://localhost:11434"
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     reasoning_effort: Literal["low", "medium", "high"] = "low"
     small_max_tokens: int = 256
     large_max_tokens: int = 512
-    generation_timeout_seconds: float = 60
+    generation_timeout_seconds: float = 30  # local models need more, such as 300
 
     # --- Embeddings ------------------------------------------------------
     # "local" runs a small ONNX model on the CPU inside this process. Groq has
@@ -82,6 +83,9 @@ class Settings(BaseSettings):
 
     # --- Retrieval -------------------------------------------------------
     retrieval_top_k: int = 5
+    # Combine embeddings with keyword search (BM25). Changing this needs a new
+    # ingestion, because the two kinds of index are kept separately.
+    hybrid_search: bool = True
     # Chunks scoring below this are dropped. If none remain, the question is
     # declined without calling a model.
     retrieval_min_score: float = 0.55

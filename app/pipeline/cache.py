@@ -1,16 +1,19 @@
 """Semantic response cache."""
 
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 
 from app.config import settings
+from app.infra import db
 from app.infra.providers import Generation, ProviderError
 from app.infra.vector_store import vector_store
 from app.pipeline.generator import same_question
 from app.pipeline.quality import same_intent
 
 log = logging.getLogger(__name__)
+PURGE_INTERVAL_SECONDS = 3600
 
 
 @dataclass
@@ -80,6 +83,25 @@ def _plain(text: str) -> str:
     return " ".join(text.lower().split()).rstrip(" ?.!")
 
 
+_last_purge = -math.inf
+
+
+def _purge_sometimes() -> None:
+    """Delete expired entries once an hour, and once per new process.
+
+    Lookups ignore them anyway; this only frees space.
+    """
+    global _last_purge
+    if time.monotonic() - _last_purge < PURGE_INTERVAL_SECONDS:
+        return
+    _last_purge = time.monotonic()
+    try:
+        vector_store.purge_expired()
+        db.purge_rate_limits()
+    except Exception:
+        log.exception("could not purge expired entries")
+
+
 def store(
     query: str,
     vector,
@@ -93,6 +115,7 @@ def store(
 ) -> str | None:
     if not settings.cache_enabled:
         return None
+    _purge_sometimes()
     return vector_store.add_cache(
         vector,
         {

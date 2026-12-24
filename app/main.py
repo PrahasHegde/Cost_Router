@@ -2,7 +2,6 @@
 
 import logging
 import math
-import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,30 +13,23 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import admin, knowledge, operations, query
 from app.config import settings
-from app.infra import db
 from app.infra.logs import configure_logging
 from app.infra.providers import ProviderError, RateLimitedError, provider
-from app.infra.vector_store import vector_store
+from app.infra.startup import prepare_storage
 from app.pipeline.verifier import get_verifier
 
 log = logging.getLogger(__name__)
-PURGE_INTERVAL_SECONDS = 3600
 UI_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-
-
-def _purge_loop(stop: threading.Event) -> None:
-    while not stop.wait(PURGE_INTERVAL_SECONDS):
-        try:
-            vector_store.purge_expired()
-        except Exception:
-            log.exception("could not purge expired cache entries")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     configure_logging()
-    db.init_db()
-    vector_store.ensure_all()
+    try:
+        prepare_storage(force=True)
+    except (ApiException, SQLAlchemyError) as exc:
+        # Requests try again, so a short outage does not need a restart.
+        log.error("storage is not available yet: %r", exc)
     if settings.small_provider == "ollama" or settings.openai_logprobs:
         get_verifier()  # fail now rather than on the first request
     try:
@@ -46,10 +38,7 @@ async def lifespan(_: FastAPI):
         log.error("embeddings are not available yet: %s", exc)
     if not settings.auth_enabled:
         log.warning("ADMIN_API_KEY is not set: the API is open to anyone who can reach it")
-    stop = threading.Event()
-    threading.Thread(target=_purge_loop, args=(stop,), daemon=True).start()
     yield
-    stop.set()
 
 
 app = FastAPI(title=settings.app_name, version="4.0.0", lifespan=lifespan)

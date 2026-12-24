@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.api.dependencies import Principal, authenticate, rate_limiter
+from app.api.dependencies import Principal, authenticate, check_rate_limit
 from app.config import settings
 from app.infra.vector_store import vector_store
 from app.knowledge import ingest
@@ -26,7 +26,7 @@ def put_document(
 ):
     """Create or replace a document. This invalidates the tenant's cache."""
     tenant_id = principal.resolve(request.tenant_id)
-    rate_limiter.check(tenant_id)
+    check_rate_limit(tenant_id)
     if len(request.text) > settings.max_document_chars:
         raise HTTPException(413, "Document is too large")
     try:

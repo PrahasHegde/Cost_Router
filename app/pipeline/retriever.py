@@ -7,7 +7,7 @@ def retrieve(query: str, tenant_id: str) -> list[dict]:
     """The tenant's most relevant chunks, best first, weak matches dropped."""
     vector = provider.embed_query(settings.query_instruction + query)
     points = vector_store.search_documents(
-        tenant_id, vector, settings.retrieval_top_k
+        tenant_id, vector, query, settings.retrieval_top_k
     )
     return [
         {
