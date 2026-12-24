@@ -71,8 +71,9 @@ Design rules:
   decides. Groq returns none, so there an answer escalates if it was cut off, found nothing
   or is not supported by the retrieved text.
 - **Rate limits of the provider are handled, not hidden.** Short ones are waited out. For
-  longer ones the other model answers, and if both are used up the client is told when to
-  retry.
+  longer ones the backup model answers, then the other tier, and a model at its limit is not
+  asked again before the limit ends. If all are used up, the best passages or web results are
+  shown without a written answer. Only if there are none is the client told when to retry.
 - **Limits hold across processes.** Rate limits are counted in the database, so replicas share
   them and a restart does not reset them.
 - **Storage may come later than the API.** If it is unavailable at start-up, the tables are

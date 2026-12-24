@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     large_provider: Literal["groq", "ollama", "openai"] = "groq"
     small_model: str = "openai/gpt-oss-20b"
     large_model: str = "openai/gpt-oss-120b"
+    # Takes over when a tier's own model has reached its limit or is down. Groq
+    # counts each model separately, so this adds to the daily number of requests.
+    # Never used for tiers on Ollama, whose data must stay local. Empty = none.
+    backup_provider: Literal["groq", "openai"] = "groq"
+    backup_model: str = "qwen/qwen3.8-27b"
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
     openai_api_key: str = ""

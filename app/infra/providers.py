@@ -1,5 +1,6 @@
 """Model access. The rest of the app only knows about tiers, not vendors."""
 
+import logging
 import os
 import re
 import threading
@@ -11,6 +12,8 @@ from dataclasses import dataclass
 import httpx
 
 from app.config import settings
+
+log = logging.getLogger(__name__)
 
 # Worth another try: overload, or a backend that is just restarting.
 RETRY_STATUS = {429, 502, 503, 504}
@@ -66,6 +69,8 @@ class ModelProvider:
         )
         self._embeddings: OrderedDict[str, array] = OrderedDict()
         self._embeddings_lock = threading.Lock()
+        # Models whose limit is used up, and until when (monotonic clock).
+        self._limited: dict[tuple[str, str], float] = {}
         self._embedder = None
         self._embedder_lock = threading.Lock()
 
@@ -219,6 +224,34 @@ class ModelProvider:
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ]
+        try:
+            return self._generate(provider, model, tier, messages, max_tokens)
+        except ProviderError as exc:
+            backup = (settings.backup_provider, settings.backup_model)
+            if provider == "ollama" or not backup[1] or backup == (provider, model):
+                raise
+            log.warning("%s failed, using the backup model: %s", model, exc)
+            try:
+                return self._generate(*backup, tier, messages, max_tokens)
+            except RateLimitedError as second:
+                if isinstance(exc, RateLimitedError) and second.retry_after < exc.retry_after:
+                    raise second from exc
+                raise exc from second
+            except ProviderError as second:
+                raise exc from second
+
+    def _generate(self, provider, model, tier, messages, max_tokens) -> Generation:
+        """One model, not asked again while its limit is known to be used up."""
+        wait = self._limited.get((provider, model), 0) - time.monotonic()
+        if wait > 0:
+            raise RateLimitedError(f"{model} is rate limited", wait)
+        try:
+            return self._call(provider, model, tier, messages, max_tokens)
+        except RateLimitedError as exc:
+            self._limited[provider, model] = time.monotonic() + exc.retry_after
+            raise
+
+    def _call(self, provider, model, tier, messages, max_tokens) -> Generation:
         call = {"groq": self._groq, "ollama": self._ollama, "openai": self._openai}[
             provider
         ]
@@ -290,6 +323,8 @@ class ModelProvider:
         if "gpt-oss" in model:
             max_tokens += REASONING_ALLOWANCE
             extra = {**extra, "reasoning_effort": settings.reasoning_effort}
+        elif "qwen3" in model and base_url == settings.groq_base_url:
+            extra = {**extra, "reasoning_effort": "none"}
         data = self._post(
             f"{base_url.rstrip('/')}/chat/completions",
             {

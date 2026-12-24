@@ -116,12 +116,12 @@ function steps(answer: Answer, info: Info | null): Step[] {
   list.push({ name: "Cache", detail: "No reusable answer" });
   const codes = answer.router_reason?.split(";") ?? [];
   const found = answer.sources.length;
-  const usedWeb = codes.includes("web_search") || codes.includes("stored_web_results");
+  const usedWeb = codes.includes("web_search") || codes.includes("stored_web_results") || !!answer.searched_at;
   if (usedWeb) {
     const results = `${found} result${found === 1 ? "" : "s"}`;
     list.push({
       name: "Web search",
-      detail: codes.includes("web_search")
+      detail: !codes.includes("stored_web_results")
         ? `${results} found`
         : `${results} reused${answer.searched_at ? `, found ${ago(answer.searched_at)}` : ""}`,
     });
@@ -137,7 +137,11 @@ function steps(answer: Answer, info: Info | null): Step[] {
     if (codes.includes("web_unavailable")) list.push({ name: "Web search", detail: "Failed, so it was not used" });
   }
   if (answer.route === "none") {
-    list.push({ name: "Declined", detail: "No model was called", route: "none", final: true });
+    list.push(
+      codes.includes("models_exhausted")
+        ? { name: "Excerpts only", detail: "All models have reached their limit", route: "none", final: true }
+        : { name: "Declined", detail: "No model was called", route: "none", final: true },
+    );
     return list;
   }
   const why = reason(

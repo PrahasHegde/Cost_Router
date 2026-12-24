@@ -11,7 +11,7 @@ export const ROUTES: Record<Route, string> = {
   cache: "Cache",
   small: "Small model",
   large: "Large model",
-  none: "Declined",
+  none: "No model",
 };
 
 export const ROUTE_ORDER = Object.keys(ROUTES) as Route[];
@@ -67,6 +67,7 @@ const REASONS: Record<string, string> = {
   web_search: "searched the web",
   stored_web_results: "earlier web results",
   web_unavailable: "web search unavailable",
+  models_exhausted: "all models at their limit",
   no_relevant_documents: "no relevant documents",
 };
 

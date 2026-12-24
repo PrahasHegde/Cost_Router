@@ -27,6 +27,7 @@ os.environ.update(
     QUERY_INSTRUCTION="",
     ANSWER_MODE="documents",
     WEB_SEARCH="off",
+    BACKUP_MODEL="",
     TAVILY_API_KEY="",
     RATE_LIMIT_PER_MINUTE="0",
 )

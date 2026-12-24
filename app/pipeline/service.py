@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from app.config import settings
 from app.infra import db, metrics
-from app.infra.providers import Generation, ProviderError, provider
+from app.infra.providers import Generation, ProviderError, RateLimitedError, provider
 from app.infra.web import WebSearchError
 from app.infra.web import enabled as web_enabled
 from app.pipeline import cache, web
@@ -196,35 +196,38 @@ def _generate(
         metrics.ROUTER_SCORE.observe(decision.score)
         return decision, *_run_models(query, passages, decision, exhausted, prompt)
 
-    looking_for = None
-    if mode == "web" or (may_search and not documents and web.search_at_once(query)):
-        looking_for = query
-    else:
-        decision, attempts, grounded, reason = run(
-            documents, "auto_search" if may_search else mode
-        )
-        if attempts[-1].basis == "search":
-            looking_for = attempts[-1].answer
-            paid += attempts
-    if looking_for:
-        try:
-            found = web.find(looking_for, tenant_id, use_stored=use_cache)
-            decision, attempts, grounded, reason = run(found.passages, "web")
-            if found.reused and is_abstention(attempts[-1].answer):
-                # The stored results are about something slightly different.
-                newer = web.find(looking_for, tenant_id, use_stored=False)
+    try:
+        looking_for = None
+        if mode == "web" or (may_search and not documents and web.search_at_once(query)):
+            looking_for = query
+        else:
+            decision, attempts, grounded, reason = run(
+                documents, "auto_search" if may_search else mode
+            )
+            if attempts[-1].basis == "search":
+                looking_for = attempts[-1].answer
                 paid += attempts
-                found = newer
+        if looking_for:
+            try:
+                found = web.find(looking_for, tenant_id, use_stored=use_cache)
                 decision, attempts, grounded, reason = run(found.passages, "web")
-            reason += ";stored_web_results" if found.reused else ";web_search"
-        except WebSearchError as exc:
-            if mode == "web":
-                raise
-            if not found:  # answer without the web, and say so
-                log.warning("answering without the web: %s", exc)
-                missing = True
-                decision, attempts, grounded, reason = run(documents, "auto")
-            reason += ";web_unavailable" if missing else ";stored_web_results"
+                if found.reused and is_abstention(attempts[-1].answer):
+                    # The stored results are about something slightly different.
+                    newer = web.find(looking_for, tenant_id, use_stored=False)
+                    paid += attempts
+                    found = newer
+                    decision, attempts, grounded, reason = run(found.passages, "web")
+                reason += ";stored_web_results" if found.reused else ";web_search"
+            except WebSearchError as exc:
+                if mode == "web":
+                    raise
+                if not found:  # answer without the web, and say so
+                    log.warning("answering without the web: %s", exc)
+                    missing = True
+                    decision, attempts, grounded, reason = run(documents, "auto")
+                reason += ";web_unavailable" if missing else ";stored_web_results"
+    except RateLimitedError as exc:
+        return _without_model(query, tenant_id, documents, found, may_search, exc)
     result = attempts[-1]
     general = result.basis == "general"
     escalated = len(attempts) > 1
@@ -235,10 +238,7 @@ def _generate(
         _count_usage(attempt)
     cost = sum(_cost(attempt) for attempt in attempts)
     baseline = estimate_cost("large", result.input_tokens, result.output_tokens)
-    sources = [
-        {key: d.get(key) for key in ("document", "chunk_id", "score", "text", "url")}
-        for d in ([] if general else found.passages if found else documents)
-    ]
+    sources = _sources([] if general else found.passages if found else documents)
 
     # 7. Only good answers may be reused
     entry_id = None
@@ -275,6 +275,58 @@ def _generate(
         "output_tokens": sum(a.output_tokens for a in attempts),
         "sources": sources,
     }
+
+
+def _without_model(
+    query: str,
+    tenant_id: str,
+    documents: list[dict],
+    found: web.WebResults | None,
+    may_search: bool,
+    exc: RateLimitedError,
+) -> dict:
+    """Every model has reached its limit: show what was found instead of an error."""
+    if not found and not documents and may_search and not web.PRIVATE.search(query):
+        try:
+            found = web.find(query, tenant_id)
+        except WebSearchError:
+            log.warning("nothing to show without a model", exc_info=True)
+    passages = found.passages if found else documents
+    if not passages:
+        raise exc
+    origin = "on the web" if found else "in your documents"
+    lines = [
+        "The language models have reached their usage limit, so no answer could be "
+        f"written. This is the closest match {origin}:"
+    ]
+    for number, passage in enumerate(passages[:3], 1):
+        text = _plain_text(passage["text"])
+        mark = f" [{number}]" if found else ""
+        lines.append(f"**{_plain_text(passage['document'])}**{mark}\n\n> {text}")
+    return {
+        "answer": "\n\n".join(lines),
+        "cache_hit": False,
+        "route": "none",
+        "basis": "web" if found else "documents",
+        "router_reason": "models_exhausted",
+        "estimated_cost": 0,
+        "cost_saved": 0,
+        "sources": _sources(passages),
+        "searched_at": _datetime(found and found.searched_at),
+    }
+
+
+def _plain_text(text: str, limit: int = 400) -> str:
+    """One paragraph without Markdown, cut at a word."""
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0] + " ..."
+    return re.sub(r"([\\`*_\[\]<>#|~])", r"\\\1", text)
+
+
+def _sources(passages: list[dict]) -> list[dict]:
+    keys = ("document", "chunk_id", "score", "text", "url")
+    return [{key: passage.get(key) for key in keys} for passage in passages]
 
 
 def _run_models(

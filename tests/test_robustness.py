@@ -163,7 +163,8 @@ def test_rate_limit_message_tells_the_user_when_to_retry(indexed, monkeypatch):
         raise RateLimitedError("limited", 864)
 
     monkeypatch.setattr("app.infra.providers.provider.generate", limited)
-    response = indexed.post("/v1/query", json={"query": "How many vacation days?"})
+    body = {"query": "Why is the sky blue?", "mode": "auto"}
+    response = indexed.post("/v1/query", json=body)
     assert response.status_code == 503
     assert response.headers["retry-after"] == "864"
     assert "14 minutes" in response.json()["detail"]

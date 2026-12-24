@@ -33,6 +33,8 @@ model, and a large model steps in when the small one is not good enough.
   instructed to say so. Other questions are answered from the web or general knowledge.
 - **Built for several teams.** Separate documents and caches, API keys, rate limits and daily
   budgets per tenant.
+- **Keeps working at rate limits.** A backup model takes over when one reaches its limit. If all
+  are used up, the matching passages or web results are shown instead of an error.
 - **Your choice of models.** [Groq](https://groq.com) by default, or Ollama or any API compatible
   with OpenAI's, set separately for the small and the large model.
 
@@ -247,6 +249,7 @@ Settings are environment variables, or entries in a `.env` file copied from
 |---|---|---|
 | `GROQ_API_KEY` | | Key for the default models |
 | `SMALL_MODEL`, `LARGE_MODEL` | `openai/gpt-oss-20b`, `openai/gpt-oss-120b` | Model for each tier |
+| `BACKUP_MODEL` | `qwen/qwen3.8-27b` | Takes over when a model is at its limit or down. Not used for Ollama tiers |
 | `SMALL_PROVIDER`, `LARGE_PROVIDER` | `groq` | `groq`, `ollama` or `openai` (any compatible API) |
 | `ANSWER_MODE` | `auto` | `documents` declines everything your documents do not answer |
 | `ESCALATION_THRESHOLD` | `0.25` | Lower values improve answers and raise cost. Needs token probabilities |
@@ -326,7 +329,10 @@ CI runs the linter, the tests on SQLite and PostgreSQL, the UI build and the Doc
 
 - With Groq, questions and the retrieved passages leave your network. Web searches send a query
   to a search service. For confidential documents, use local models and `WEB_SEARCH=off`.
-- Groq's free tier allows 10 requests a minute and 100 a day per model.
+- Groq's free tier allows 100 requests a day per model, so about 300 with the backup. A question
+  can take several requests; cached answers mostly take none.
+- The backup model is not part of the evaluation, and its tokens are counted at the price of the
+  model it replaces.
 - The bundled verifier was trained for `qwen3:1.7b`. For another small model with token
   probabilities, retrain it with `scripts/train_verifier.py`.
 
