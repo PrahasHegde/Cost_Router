@@ -1,4 +1,10 @@
-import type { Route } from "./api";
+import type { Basis, Route } from "./api";
+
+export const BASES: Record<Basis, string> = {
+  documents: "Your documents",
+  general: "General knowledge",
+  none: "Not found",
+};
 
 export const ROUTES: Record<Route, string> = {
   cache: "Cache",
@@ -35,7 +41,7 @@ const REASONS: Record<string, string> = {
   long_query: "long question",
   very_long_query: "very long question",
   large_context: "a lot of source text",
-  weak_retrieval: "weak document match",
+  weak_retrieval: "no close document match",
   escalated: "escalated",
   fallback: "other model unavailable",
   budget_exhausted: "daily budget used up",

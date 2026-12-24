@@ -109,7 +109,8 @@ class CostAwareRouter:
             (f.question_type == "explanation", 0.125, "explanation"),
             (f.context_chars > 3000, 0.125, "large_context"),
             (
-                f.retrieval_top_score < settings.retrieval_min_score + 0.08,
+                f.retrieved_chunks > 0
+                and f.retrieval_top_score < settings.retrieval_min_score + 0.08,
                 0.25,
                 "weak_retrieval",
             ),

@@ -1,311 +1,292 @@
-import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
-import { type Answer, api, type Info, type Source } from "../api";
-import { Icon, PageHeader, RouteTag } from "../components";
-import { duration, money, percent, reason, shortModel } from "../format";
+import { useEffect, useRef, useState } from "react";
+import { type Answer, api, type Info, type Mode } from "../api";
+import { type Chat, type Chats, type Exchange, isPending, newId } from "../chats";
+import { BasisTag, Icon, IconButton, toast, useCopy } from "../components";
+import { duration, ROUTES } from "../format";
+import { Inspector } from "./Inspector";
+import { Markdown } from "./Markdown";
 
-export interface Exchange {
-  id: string;
-  question: string;
-  answer?: Answer;
-  error?: string;
-  rated?: "up" | "down";
-  note?: string;
-}
-
-// They fit the bundled sample documents and show one route each.
-const EXAMPLES = [
+// They fit the bundled sample documents.
+const FROM_DOCUMENTS = [
   "How many vacation days do full-time employees receive?",
   "Can I fly business class on a 6 hour flight?",
-  "What is the difference between sick leave and vacation?",
-  "What is the capital of Australia?",
+  "Compare sick leave and vacation rules",
+];
+const GENERAL = [
+  "Why is the sky blue?",
+  "Draft a polite email to move a meeting to Friday",
+  "Write a Python function that removes duplicates from a list",
 ];
 
-interface Props {
-  exchanges: Exchange[];
-  setExchanges: Dispatch<SetStateAction<Exchange[]>>;
-  info: Info | null;
-}
+const MODES: Record<Mode, { name: string; hint: string }> = {
+  auto: { name: "Everything", hint: "Your documents first, then general knowledge" },
+  documents: { name: "Documents only", hint: "Declines what your documents do not answer" },
+};
 
-export function Ask({ exchanges, setExchanges, info }: Props) {
-  const [text, setText] = useState("");
-  const [useCache, setUseCache] = useState(true);
+export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: Info | null }) {
+  const [mode, setMode] = useState<Mode | null>(() => localStorage.getItem("mode") as Mode | null);
+  const [inspected, setInspected] = useState<string | null>(null);
   const [documents, setDocuments] = useState<string[] | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
-  const busy = exchanges.some((e) => !e.answer && !e.error);
+  const exchanges = chat?.exchanges ?? [];
+  const busy = exchanges.some(isPending);
+  const activeMode = mode ?? info?.answer_mode ?? "auto";
+  const inspectedAnswer = exchanges.find((e) => e.id === inspected)?.answer;
 
   useEffect(() => {
+    if (chat) return;
     api
       .documents()
       .then((list) => setDocuments(list.map((d) => d.document)))
       .catch(() => setDocuments(null));
-  }, []);
+  }, [chat]);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    if (exchanges.length) end.current?.scrollIntoView({ block: "end" });
   }, [exchanges.length, busy]);
 
-  const update = (id: string, change: Partial<Exchange>) =>
-    setExchanges((list) => list.map((e) => (e.id === id ? { ...e, ...change } : e)));
+  const ask = (question: string, useCache = true, replaces?: string) => {
+    if (busy) return;
+    const chatId = chat?.id ?? newId();
+    chats.ask(chat, question, { mode: activeMode, useCache, replaces, chatId });
+    if (!chat) location.hash = `#/chat/${chatId}`;
+  };
 
-  async function ask(question: string) {
-    question = question.trim();
-    if (!question || busy) return;
-    const id = crypto.randomUUID?.() ?? String(Date.now());
-    setText("");
-    setExchanges((list) => [...list, { id, question }]);
-    try {
-      update(id, { answer: await api.ask(question, useCache) });
-    } catch (error) {
-      update(id, { error: (error as Error).message });
-    }
-    input.current?.focus();
-  }
+  const composer = (
+    <Composer
+      busy={busy}
+      mode={activeMode}
+      onMode={(next) => {
+        setMode(next);
+        localStorage.setItem("mode", next);
+      }}
+      onAsk={ask}
+      onStop={() => chat && chats.stop(chat.id)}
+    />
+  );
 
-  async function rate(exchange: Exchange, correct: boolean) {
-    try {
-      const result = await api.rate(exchange.answer!.request_id, correct);
-      update(exchange.id, {
-        rated: correct ? "up" : "down",
-        note: result.evicted_from_cache ? "Removed from the cache" : "Thanks for the feedback",
-      });
-    } catch (error) {
-      update(exchange.id, { note: (error as Error).message });
-    }
-  }
+  if (!chat)
+    return (
+      <div className="welcome">
+        <h1>What would you like to know?</h1>
+        <p>
+          Ask about your documents or anything else. Simple questions go to a small, cheap model, difficult ones to a
+          large one.
+        </p>
+        {composer}
+        <div className="suggestions">
+          <section>
+            <h2>
+              <Icon name="documents" /> From your documents
+            </h2>
+            {documents?.includes("vacation_policy.txt") ? (
+              FROM_DOCUMENTS.map((q) => (
+                <button key={q} onClick={() => ask(q)}>
+                  {q}
+                </button>
+              ))
+            ) : (
+              <a className="button" href="#/documents">
+                {documents?.length ? `${documents.length} documents ready` : "Add your first document"}
+              </a>
+            )}
+          </section>
+          <section>
+            <h2>
+              <Icon name="general" /> General knowledge
+            </h2>
+            {GENERAL.map((q) => (
+              <button key={q} onClick={() => ask(q)}>
+                {q}
+              </button>
+            ))}
+          </section>
+        </div>
+      </div>
+    );
 
   return (
-    <div className="ask">
-      {exchanges.length > 0 && (
-        <PageHeader title="Ask">
-          <button onClick={() => setExchanges([])} disabled={busy}>
-            <Icon name="plus" /> New chat
-          </button>
-        </PageHeader>
-      )}
-      <div className="thread" aria-live="polite">
-        {exchanges.length === 0 && (
-          <div className="welcome">
-            <h1>Ask your documents</h1>
-            {documents?.length === 0 ? (
-              <p>
-                There are no documents yet. <a href="#/documents">Add some</a> to get started.
-              </p>
-            ) : (
-              <p>
-                Repeated questions come from the cache. Others go to the cheapest model that can handle them.
-              </p>
-            )}
-            {documents?.includes("vacation_policy.txt") && (
-              <div className="examples">
-                {EXAMPLES.map((example) => (
-                  <button key={example} onClick={() => ask(example)}>
-                    {example}
-                  </button>
-                ))}
-              </div>
-            )}
+    <div className="chat" data-inspecting={!!inspectedAnswer}>
+      <div className="conversation">
+        <div className="thread">
+          <div className="column" aria-live="polite">
+            {exchanges.map((exchange, index) => (
+              <article key={exchange.id} className="exchange">
+                <p className="question">{exchange.question}</p>
+                {exchange.answer ? (
+                  <AnswerView
+                    exchange={exchange}
+                    answer={exchange.answer}
+                    inspected={inspected === exchange.id}
+                    onInspect={() => setInspected(inspected === exchange.id ? null : exchange.id)}
+                    onRate={(rated) => chats.changeExchange(chat.id, exchange.id, { rated })}
+                    onAgain={
+                      index === exchanges.length - 1 && !busy
+                        ? () => ask(exchange.question, false, exchange.id)
+                        : undefined
+                    }
+                  />
+                ) : exchange.error ? (
+                  <div className="error-box" role="alert">
+                    <span>{exchange.error}</span>
+                    {index === exchanges.length - 1 && (
+                      <button onClick={() => ask(exchange.question, true, exchange.id)}>Try again</button>
+                    )}
+                  </div>
+                ) : (
+                  <Waiting />
+                )}
+              </article>
+            ))}
+            <div ref={end} />
           </div>
-        )}
-        {exchanges.map((exchange) => (
-          <article key={exchange.id} className="exchange">
-            <p className="question">{exchange.question}</p>
-            {exchange.answer ? (
-              <AnswerCard exchange={exchange} answer={exchange.answer} info={info} onRate={rate} />
-            ) : exchange.error ? (
-              <div className="error-box" role="alert">
-                <span>{exchange.error}</span>
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    setExchanges((list) => list.filter((e) => e.id !== exchange.id));
-                    ask(exchange.question);
-                  }}
-                >
-                  Try again
-                </button>
-              </div>
-            ) : (
-              <div className="thinking" role="status">
-                <i /> <i /> <i /> <span>Searching your documents</span>
-              </div>
-            )}
-          </article>
-        ))}
-        <div ref={end} className="thread-end" />
+        </div>
+        <div className="column dock">
+          {composer}
+          <p className="disclaimer">Answers can be wrong. Check important facts, especially general knowledge.</p>
+        </div>
       </div>
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          ask(text);
+      {inspectedAnswer && <Inspector answer={inspectedAnswer} info={info} onClose={() => setInspected(null)} />}
+    </div>
+  );
+}
+
+function Waiting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="waiting" role="status">
+      <i />
+      <i />
+      <i />
+      <span>{slow ? "Still working. The model may be busy." : "Finding the best answer"}</span>
+    </div>
+  );
+}
+
+function Composer(props: {
+  busy: boolean;
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  onAsk: (question: string) => void;
+  onStop: () => void;
+}) {
+  const [text, setText] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!props.busy) input.current?.focus({ preventScroll: true });
+  }, [props.busy]);
+
+  const submit = () => {
+    if (props.busy || !text.trim()) return;
+    props.onAsk(text.trim());
+    setText("");
+  };
+
+  return (
+    <form
+      className="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <textarea
+        ref={input}
+        rows={1}
+        maxLength={8000}
+        aria-label="Question"
+        placeholder="Ask anything"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            submit();
+          }
         }}
-      >
-        <textarea
-          ref={input}
-          rows={1}
-          autoFocus
-          maxLength={8000}
-          aria-label="Question"
-          placeholder="Ask a question about your documents"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              ask(text);
-            }
-          }}
-        />
-        <div className="composer-row">
-          <label className="switch">
-            <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} />
-            Use cache
-          </label>
-          <span className="hint">Each question is answered on its own</span>
-          <button className="primary round" aria-label="Send" disabled={busy || !text.trim()}>
+      />
+      <div className="composer-row">
+        <div className="segmented" role="radiogroup" aria-label="Answer from">
+          {(Object.keys(MODES) as Mode[]).map((name) => (
+            <label key={name} title={MODES[name].hint}>
+              <input type="radio" name="mode" checked={props.mode === name} onChange={() => props.onMode(name)} />
+              {MODES[name].name}
+            </label>
+          ))}
+        </div>
+        <span className="hint">{MODES[props.mode].hint}</span>
+        {props.busy ? (
+          <button type="button" className="primary round" aria-label="Stop" title="Stop" onClick={props.onStop}>
+            <Icon name="stop" />
+          </button>
+        ) : (
+          <button className="primary round" aria-label="Send" title="Send" disabled={!text.trim()}>
             <Icon name="send" />
           </button>
-        </div>
-      </form>
-    </div>
+        )}
+      </div>
+    </form>
   );
 }
 
-/** Models like to emphasise figures; show **bold** as such. */
-function RichText({ text }: { text: string }) {
-  return (
-    <div className="answer-text">
-      {text.split(/(\*\*[^*\n]+\*\*)/).map((part, i) =>
-        part.startsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
-      )}
-    </div>
-  );
-}
-
-function AnswerCard(props: {
+function AnswerView(props: {
   exchange: Exchange;
   answer: Answer;
-  info: Info | null;
-  onRate: (exchange: Exchange, correct: boolean) => void;
+  inspected: boolean;
+  onInspect: () => void;
+  onRate: (rated: "up" | "down") => void;
+  onAgain?: () => void;
 }) {
-  const { exchange, answer, info } = props;
-  const [copied, setCopied] = useState(false);
-  const baseline = answer.estimated_cost + answer.cost_saved;
+  const { exchange, answer } = props;
+  const [copied, copy] = useCopy();
+  const documents = [...new Set(answer.sources.map((s) => s.document))];
+
+  const rate = async (correct: boolean) => {
+    try {
+      const result = await api.rate(answer.request_id, correct);
+      props.onRate(correct ? "up" : "down");
+      toast(result.evicted_from_cache ? "Thanks. This answer will not be reused." : "Thanks for the feedback");
+    } catch (error) {
+      toast((error as Error).message, true);
+    }
+  };
+
   return (
     <div className="answer">
-      <RichText text={answer.answer} />
-      <div className="facts">
-        <RouteTag route={answer.route} />
-        <span>{duration(answer.latency_ms)}</span>
-        <span>{money(answer.estimated_cost)}</span>
-        {baseline > 0 && answer.cost_saved > 0 && (
-          <span className="good">{percent(answer.cost_saved, baseline)} cheaper than large only</span>
-        )}
-        {baseline > 0 && answer.cost_saved < 0 && (
-          <span className="warn">{money(-answer.cost_saved)} more than large only</span>
-        )}
+      <div className="answer-head">
+        <BasisTag basis={answer.basis ?? "documents"} />
+        {answer.basis !== "none" &&
+          documents.length > 0 && (
+            <button type="button" className="cited" title={documents.join(", ")} onClick={props.onInspect}>
+              <span className="ellipsis">{documents[0]}</span>
+              {documents.length > 1 && ` and ${documents.length - 1} more`}
+            </button>
+          )}
       </div>
-      {answer.sources.length > 0 && <Sources key={answer.request_id} sources={answer.sources} />}
-      <details className="trace">
-        <summary>
-          <Icon name="chevron" /> How this was answered
-        </summary>
-        <Trace answer={answer} info={info} />
-      </details>
-      <div className="answer-actions">
+      {answer.question && <p className="understood">Understood as: {answer.question}</p>}
+      <Markdown text={answer.answer} />
+      <div className="answer-foot">
+        <IconButton icon={copied ? "check" : "copy"} label="Copy answer" onClick={() => copy(answer.answer)} />
+        <IconButton icon="up" label="Good answer" pressed={exchange.rated === "up"} onClick={() => rate(true)} />
+        <IconButton icon="down" label="Bad answer" pressed={exchange.rated === "down"} onClick={() => rate(false)} />
+        {props.onAgain && <IconButton icon="again" label="Answer again without the cache" onClick={props.onAgain} />}
         <button
-          className="quiet"
-          aria-label="Copy answer"
-          title="Copy"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(answer.answer);
-            } catch {
-              return; // not allowed by the browser; the text can still be selected
-            }
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }}
+          type="button"
+          className="path"
+          data-route={answer.route}
+          aria-expanded={props.inspected}
+          onClick={props.onInspect}
         >
-          <Icon name={copied ? "check" : "copy"} />
+          <span className="route">{ROUTES[answer.route]}</span>
+          <span>{duration(answer.latency_ms)}</span>
+          <Icon name="chevron" />
         </button>
-        <button
-          className="quiet"
-          aria-label="Correct"
-          title="Correct"
-          aria-pressed={exchange.rated === "up"}
-          onClick={() => props.onRate(exchange, true)}
-        >
-          <Icon name="up" />
-        </button>
-        <button
-          className="quiet"
-          aria-label="Wrong"
-          title="Wrong"
-          aria-pressed={exchange.rated === "down"}
-          onClick={() => props.onRate(exchange, false)}
-        >
-          <Icon name="down" />
-        </button>
-        <span role="status">{exchange.note}</span>
       </div>
     </div>
-  );
-}
-
-function Sources({ sources }: { sources: Source[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const selected = sources.find((s) => s.chunk_id === open);
-  return (
-    <div className="sources">
-      <div className="chips">
-        {sources.map((source) => (
-          <button
-            key={source.chunk_id}
-            aria-expanded={open === source.chunk_id}
-            onClick={() => setOpen(open === source.chunk_id ? null : source.chunk_id)}
-          >
-            {source.document} <small>{Math.round(source.score * 100)}%</small>
-          </button>
-        ))}
-      </div>
-      {selected && <blockquote>{selected.text || "The passage is not available."}</blockquote>}
-    </div>
-  );
-}
-
-function Trace({ answer, info }: { answer: Answer; info: Info | null }) {
-  const small = info ? shortModel(info.models.small.name) : "small model";
-  const steps: [string, string][] = [];
-  if (answer.cache_hit) {
-    const match = answer.cache_similarity === null ? "" : `, ${(answer.cache_similarity * 100).toFixed(1)}% similar`;
-    steps.push(["Cache", `Match found${match}`]);
-    steps.push(["Answer reused", answer.model ? `Written earlier by ${shortModel(answer.model)}` : "No model was needed"]);
-  } else {
-    steps.push(["Cache", "No reusable answer"]);
-    steps.push(["Search", answer.sources.length ? `${answer.sources.length} relevant passages` : "Nothing relevant found"]);
-    if (answer.route === "none") {
-      steps.push(["Declined", "No model was called"]);
-    } else {
-      steps.push(["Route", reason(answer.router_reason)]);
-      if (answer.escalated) steps.push(["First attempt", `${small} was not good enough`]);
-      steps.push([
-        "Answer",
-        `${shortModel(answer.model ?? "")}, ${answer.input_tokens} tokens in, ${answer.output_tokens} out`,
-      ]);
-      if (answer.groundedness !== null)
-        steps.push(["Check", `${Math.round(answer.groundedness * 100)}% of the wording is backed by the sources`]);
-    }
-  }
-  return (
-    <ol>
-      {steps.map(([name, detail]) => (
-        <li key={name}>
-          <strong>{name}</strong>
-          <span>{detail}</span>
-        </li>
-      ))}
-    </ol>
   );
 }

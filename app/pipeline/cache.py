@@ -25,9 +25,10 @@ class CacheHit:
     input_tokens: int
     output_tokens: int
     sources: list[dict] = field(default_factory=list)
+    basis: str = "documents"
 
 
-def cache_version(knowledge_revision: int) -> str:
+def cache_version(knowledge_revision: int, mode: str) -> str:
     """Anything that changes this string makes older entries unreachable."""
     return "|".join(
         [
@@ -36,6 +37,7 @@ def cache_version(knowledge_revision: int) -> str:
             settings.prompt_version,
             settings.small_model,
             settings.large_model,
+            mode,
         ]
     )
 
@@ -65,6 +67,7 @@ def lookup(
             input_tokens=payload["input_tokens"],
             output_tokens=payload["output_tokens"],
             sources=payload["sources"],
+            basis=payload["basis"],
         )
         if settings.cache_judge == "off" or _plain(query) == _plain(payload["query"]):
             return hit, None
@@ -112,6 +115,7 @@ def store(
     input_tokens: int,
     output_tokens: int,
     sources: list[dict],
+    basis: str = "documents",
 ) -> str | None:
     if not settings.cache_enabled:
         return None
@@ -127,6 +131,7 @@ def store(
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "sources": sources,
+            "basis": basis,
             "expires_at": time.time() + settings.cache_ttl_seconds,
         },
     )

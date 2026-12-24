@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     large_max_tokens: int = 512
     generation_timeout_seconds: float = 30  # local models need more, such as 300
 
+    # --- Answers ---------------------------------------------------------
+    # "auto" also answers from the model's general knowledge if the documents do
+    # not cover a question. "documents" declines instead. Requests can choose.
+    answer_mode: Literal["auto", "documents"] = "auto"
+    general_max_tokens: int = 1024  # room for explanations, lists and code
+
     # --- Embeddings ------------------------------------------------------
     # "local" runs a small ONNX model on the CPU inside this process. Groq has
     # no embedding models.

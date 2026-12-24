@@ -63,6 +63,7 @@ requests_table = Table(
     Column("groundedness", Float),
     Column("cache_entry_id", String),
     Column("feedback_correct", Boolean),
+    Column("basis", String),
     Index("ix_requests_tenant_created", "tenant_id", "created_at"),
 )
 
@@ -383,13 +384,21 @@ def usage_stats(tenant_id: str, days: int) -> dict:
                     for p in (50, 95)
                 },
             }
+        basis = {
+            name: count
+            for name, count in connection.execute(
+                select(r.basis, func.count())
+                .where(*scope, r.basis.is_not(None))
+                .group_by(r.basis)
+            )
+        }
         recent = [
             dict(row)
             for row in connection.execute(
                 select(
                     r.request_id, r.created_at, r.query, r.route, r.model,
                     r.router_reason, r.latency_ms, r.estimated_cost, r.cost_saved,
-                    r.feedback_correct,
+                    r.feedback_correct, r.basis,
                 )
                 .where(*scope)
                 .order_by(r.created_at.desc())
@@ -404,5 +413,6 @@ def usage_stats(tenant_id: str, days: int) -> dict:
         "totals": totals,
         "daily": [{"date": d, "routes": by_day.get(d, {})} for d in dates],
         "latency": latency,
+        "basis": basis,
         "recent": recent,
     }

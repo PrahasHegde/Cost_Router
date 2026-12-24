@@ -3,7 +3,8 @@
 ```mermaid
 flowchart TD
     Q[POST /v1/query] --> A[Authenticate, resolve tenant, rate limit]
-    A --> E[Embed question]
+    A --> U[Rewrite a follow-up<br/>so that it stands alone]
+    U --> E[Embed question]
     E --> C{Similar question cached<br/>and same intent?}
     C -- yes --> J{Same words, or<br/>a model confirms?}
     J -- yes --> R[Record and respond]
@@ -11,7 +12,7 @@ flowchart TD
     C -- no --> F{Same question<br/>in progress?}
     F -- yes, wait for it --> R
     F -- no --> D[Retrieve the tenant's chunks<br/>by meaning and keywords]
-    D -- nothing relevant --> R
+    D -- nothing relevant,<br/>documents only --> R
     D --> T{Comparison or<br/>calculation?}
     T -- no --> S[Small model]
     T -- yes --> L[Large model]
@@ -42,6 +43,11 @@ Design rules:
   makes older entries unreachable, including those from requests still in flight.
 - **Only verified answers are cached.** Answers that are ungrounded or say
   "not found" are not.
+- **Every answer states its basis.** One prompt lets the model answer from the passages, answer
+  from general knowledge, or say that the documents lack the answer, and mark which it did.
+  Without a mark, the overlap with the passages decides. General answers show no sources.
+- **Conversations end at the door.** A follow-up is rewritten into a complete question first, so
+  search, routing and the cache never deal with a history.
 - **At most two answers per question.** The small model may escalate, the large model's
   answer is final.
 - **Identical simultaneous questions are answered once.** The others wait and share it.

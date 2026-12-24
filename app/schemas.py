@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, BeforeValidator, Field, StringConstraints
 
@@ -12,6 +12,11 @@ DocumentName = Annotated[
 ]
 
 
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: Annotated[str, NoNul] = Field(max_length=100_000)
+
+
 class QueryRequest(BaseModel):
     query: Annotated[
         str,
@@ -22,6 +27,14 @@ class QueryRequest(BaseModel):
         None, description="Defaults to the API key's tenant, or 'default' without auth."
     )
     use_cache: bool = True
+    mode: Literal["auto", "documents"] | None = Field(
+        None,
+        description="auto also answers from general knowledge, documents never does. "
+        "Defaults to ANSWER_MODE.",
+    )
+    history: list[Message] = Field(
+        [], max_length=50, description="Earlier messages, so that follow-ups work"
+    )
 
 
 class Source(BaseModel):
@@ -38,6 +51,13 @@ class QueryResponse(BaseModel):
     cache_similarity: float | None = None
     cache_entry_id: str | None = None
     route: str = Field(description="cache, small, large or none")
+    basis: str = Field(
+        "documents",
+        description="documents, general (the model's own knowledge) or none (not found)",
+    )
+    question: str | None = Field(
+        None, description="How a follow-up was understood, if it was rewritten"
+    )
     model: str | None = None
     router_reason: str | None = None
     router_score: float | None = None

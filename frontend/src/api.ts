@@ -1,4 +1,7 @@
 export type Route = "cache" | "small" | "large" | "none";
+/** Where an answer comes from: the documents, the model's own knowledge, or nowhere. */
+export type Basis = "documents" | "general" | "none";
+export type Mode = "auto" | "documents";
 
 export interface Source {
   document: string;
@@ -13,6 +16,8 @@ export interface Answer {
   cache_hit: boolean;
   cache_similarity: number | null;
   route: Route;
+  basis: Basis;
+  question: string | null;
   model: string | null;
   router_reason: string | null;
   escalated: boolean;
@@ -25,6 +30,11 @@ export interface Answer {
   sources: Source[];
 }
 
+export interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface Model {
   name: string;
   provider: string;
@@ -33,6 +43,7 @@ export interface Model {
 export interface Info {
   name: string;
   auth_required: boolean;
+  answer_mode: Mode;
   models: { small: Model; large: Model; embedding: Model };
 }
 
@@ -45,6 +56,7 @@ export interface RecentRequest {
   request_id: string;
   query: string;
   route: Route;
+  basis: Basis | null;
   router_reason: string | null;
   latency_ms: number;
   estimated_cost: number;
@@ -63,6 +75,7 @@ export interface Stats {
   };
   daily: { date: string; routes: Partial<Record<Route, number>> }[];
   latency: Partial<Record<Route, { requests: number; p50_ms: number; p95_ms: number }>>;
+  basis: Partial<Record<Basis, number>>;
   recent: RecentRequest[];
   budget: { daily: number; spent_today: number };
 }
@@ -101,9 +114,10 @@ interface Options {
   method?: string;
   body?: Record<string, unknown>;
   params?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
-async function request<T>(path: string, { method = "GET", body, params }: Options = {}): Promise<T> {
+async function request<T>(path: string, { method = "GET", body, params, signal }: Options = {}): Promise<T> {
   const { tenant, apiKey } = loadConnection();
   const query = new URLSearchParams(params);
   if (tenant && body) body = { ...body, tenant_id: tenant };
@@ -117,9 +131,10 @@ async function request<T>(path: string, { method = "GET", body, params }: Option
       method,
       headers,
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]),
     });
   } catch (error) {
+    if (signal?.aborted) throw new ApiError("Stopped.", 0);
     if ((error as Error).name === "TimeoutError") throw new ApiError("The server took too long to answer.", 0);
     throw new ApiError("The server cannot be reached. Is it running?", 0);
   }
@@ -135,8 +150,23 @@ async function request<T>(path: string, { method = "GET", body, params }: Option
 
 export const api = {
   info: () => request<Info>("/v1/info"),
-  ask: (query: string, useCache: boolean) =>
-    request<Answer>("/v1/query", { method: "POST", body: { query, use_cache: useCache } }),
+  ask: (query: string, options: { mode: Mode; useCache: boolean; history: Message[]; signal: AbortSignal }) =>
+    request<Answer>("/v1/query", {
+      method: "POST",
+      body: { query, mode: options.mode, use_cache: options.useCache, history: options.history },
+      signal: options.signal,
+    }),
+  /** Null if everything works, otherwise what does not. */
+  problem: async (): Promise<string | null> => {
+    try {
+      const response = await fetch("/ready", { signal: AbortSignal.timeout(20_000) });
+      const { services } = (await response.json()) as { services: Record<string, string> };
+      const broken = Object.entries(services).filter(([, state]) => state !== "ok");
+      return broken.map(([name, state]) => `${name}: ${state}`).join("; ") || null;
+    } catch {
+      return "The server cannot be reached.";
+    }
+  },
   rate: (requestId: string, correct: boolean) =>
     request<{ evicted_from_cache: boolean }>("/v1/feedback", {
       method: "POST",

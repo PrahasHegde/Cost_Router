@@ -25,6 +25,7 @@ os.environ.update(
     CACHE_SIMILARITY_THRESHOLD="0.9",
     RETRIEVAL_MIN_SCORE="0.2",
     QUERY_INSTRUCTION="",
+    ANSWER_MODE="documents",
     RATE_LIMIT_PER_MINUTE="0",
 )
 

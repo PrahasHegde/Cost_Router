@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DocumentInfo } from "../api";
-import { Dialog, Icon, PageHeader } from "../components";
-
-interface Status {
-  text: string;
-  bad?: boolean;
-}
+import { Confirm, Icon, IconButton, PageHeader, toast } from "../components";
 
 export function Documents() {
   const [documents, setDocuments] = useState<DocumentInfo[] | null>(null);
-  const [status, setStatus] = useState<Status[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
+  const [search, setSearch] = useState("");
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -18,59 +14,54 @@ export function Documents() {
   const load = useCallback(async () => {
     try {
       setDocuments(await api.documents());
-    } catch (error) {
-      setDocuments([]);
-      setStatus([{ text: (error as Error).message, bad: true }]);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
     }
   }, []);
   useEffect(() => void load(), [load]);
 
   async function upload(files: File[]) {
-    setBusy(true);
-    const results: Status[] = [];
-    for (const file of files) {
+    let done = 0;
+    for (const [index, file] of files.entries()) {
       if (!/\.(txt|md)$/i.test(file.name)) {
-        results.push({ text: `${file.name}: only .txt and .md files are supported`, bad: true });
+        toast(`${file.name}: only .txt and .md files are supported`, true);
         continue;
       }
-      setStatus([...results, { text: `Indexing ${file.name}…` }]);
+      setProgress(`Indexing ${file.name} (${index + 1} of ${files.length})`);
       try {
-        const result = await api.addDocument(file.name, await file.text());
-        results.push({ text: `${file.name}: ${result.status}` });
-      } catch (error) {
-        results.push({ text: `${file.name}: ${(error as Error).message}`, bad: true });
+        await api.addDocument(file.name, await file.text());
+        done++;
+      } catch (e) {
+        toast(`${file.name}: ${(e as Error).message}`, true);
       }
     }
-    setStatus(results);
-    setBusy(false);
+    setProgress("");
+    if (done) toast(done === 1 ? "1 document is ready" : `${done} documents are ready`);
     load();
   }
 
-  async function remove(name: string) {
-    setDeleting(null);
+  const run = async (action: () => Promise<unknown>, message: string) => {
     try {
-      await api.deleteDocument(name);
-      setStatus([{ text: `${name} deleted` }]);
-    } catch (error) {
-      setStatus([{ text: (error as Error).message, bad: true }]);
+      await action();
+      toast(message);
+    } catch (e) {
+      toast((e as Error).message, true);
     }
     load();
-  }
+  };
 
-  async function clearCache() {
-    try {
-      await api.clearCache();
-      setStatus([{ text: "Cache cleared" }]);
-    } catch (error) {
-      setStatus([{ text: (error as Error).message, bad: true }]);
-    }
-  }
+  const shown = documents?.filter((d) => d.document.toLowerCase().includes(search.toLowerCase().trim())) ?? [];
+  const passages = documents?.reduce((sum, d) => sum + d.chunks, 0) ?? 0;
 
   return (
     <div className="page">
-      <PageHeader title="Documents">
-        <button onClick={clearCache}>Clear cache</button>
-        <button className="primary" onClick={() => picker.current?.click()} disabled={busy}>
+      <PageHeader
+        title="Documents"
+        note={documents ? `${documents.length} documents, split into ${passages} searchable passages` : undefined}
+      >
+        <button onClick={() => run(api.clearCache, "Cached answers cleared")}>Clear cached answers</button>
+        <button className="primary" onClick={() => picker.current?.click()} disabled={!!progress}>
           <Icon name="upload" /> Add files
         </button>
       </PageHeader>
@@ -85,9 +76,16 @@ export function Documents() {
           event.target.value = "";
         }}
       />
+      {error && (
+        <div className="error-box" role="alert">
+          <span>{error}</span>
+          <button onClick={load}>Try again</button>
+        </div>
+      )}
       <div
         className="drop"
         data-active={dragging}
+        role="status"
         onDragOver={(event) => {
           event.preventDefault();
           setDragging(true);
@@ -96,47 +94,66 @@ export function Documents() {
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
-          if (!busy) upload([...event.dataTransfer.files]);
+          if (!progress) upload([...event.dataTransfer.files]);
         }}
       >
-        Drop .txt or .md files here. A file with the same name replaces the old version, and changes clear the cache.
+        <Icon name="upload" />
+        <strong>{progress || "Drop files here"}</strong>
+        <span>Text and Markdown. A file with the same name replaces the old version.</span>
       </div>
-      <ul className="status" role="status">
-        {status.map((s) => (
-          <li key={s.text} className={s.bad ? "bad" : ""}>
-            {s.text}
-          </li>
-        ))}
-      </ul>
-      {documents?.length === 0 && <p className="empty">No documents yet.</p>}
-      {!!documents?.length && (
-        <ul className="documents">
-          {documents.map((d) => (
-            <li key={d.document}>
-              <Icon name="documents" />
-              <span className="name">{d.document}</span>
-              <span className="muted">
-                {d.chunks} passage{d.chunks === 1 ? "" : "s"}
-              </span>
-              <button className="quiet" aria-label={`Delete ${d.document}`} onClick={() => setDeleting(d.document)}>
-                <Icon name="trash" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {documents && documents.length > 0 && (
+        <section className="card table-card">
+          <label className="search">
+            <Icon name="search" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search documents"
+              aria-label="Search documents"
+            />
+          </label>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th className="num">Passages</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((d) => (
+                <tr key={d.document}>
+                  <td className="wide">
+                    <span className="file">
+                      <Icon name="documents" /> {d.document}
+                    </span>
+                  </td>
+                  <td className="muted">{/\.md$/i.test(d.document) ? "Markdown" : "Text"}</td>
+                  <td className="num">{d.chunks}</td>
+                  <td className="num">
+                    <IconButton icon="trash" label={`Delete ${d.document}`} onClick={() => setDeleting(d.document)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {shown.length === 0 && <p className="empty">No document has this name.</p>}
+        </section>
       )}
       {deleting && (
-        <Dialog title="Delete document?" onClose={() => setDeleting(null)}>
-          <p>
-            <strong>{deleting}</strong> will no longer be used in answers. This cannot be undone.
-          </p>
-          <div className="actions">
-            <button onClick={() => setDeleting(null)}>Cancel</button>
-            <button className="danger" onClick={() => remove(deleting)}>
-              Delete
-            </button>
-          </div>
-        </Dialog>
+        <Confirm
+          title="Delete this document?"
+          action="Delete"
+          onClose={() => setDeleting(null)}
+          onConfirm={() => {
+            run(() => api.deleteDocument(deleting), `${deleting} deleted`);
+            setDeleting(null);
+          }}
+        >
+          <strong>{deleting}</strong> will no longer be used in answers. This cannot be undone.
+        </Confirm>
       )}
     </div>
   );

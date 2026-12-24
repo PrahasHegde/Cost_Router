@@ -4,7 +4,8 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-A question-answering service for your documents that keeps language model costs down. It
+A question-answering service that keeps language model costs down. It answers from your
+documents first and from general knowledge otherwise, and always says which of the two it was. It
 answers repeated questions from a semantic cache, sends most others to a small model, and
 escalates to a large model when the small one is not good enough. The models run on
 [Groq](https://groq.com) by default; local models work too.
@@ -64,7 +65,7 @@ flowchart LR
     Q[Question] --> C{Confirmed<br/>cache match?}
     C -- yes --> A[Answer]
     C -- no --> R[Retrieve passages]
-    R -- none relevant --> N[Decline]
+    R -- none relevant,<br/>documents only --> N[Decline]
     R --> T{Comparison or<br/>calculation?}
     T -- no --> S[Small model]
     T -- yes --> L[Large model]
@@ -76,8 +77,9 @@ flowchart LR
 
 1. **Cache.** A similar earlier question must pass a rule-based check for differing numbers,
    negations and opposites. A model then confirms that both questions mean the same.
-2. **Retrieval.** Embeddings and keywords (BM25) are searched together. If no passage is relevant enough, the service declines without calling a
-   chat model.
+2. **Retrieval.** Embeddings and keywords (BM25) are searched together. If no passage is relevant
+   enough, the model uses its general knowledge. In documents-only mode the service declines
+   without calling a model.
 3. **Routing.** Comparisons and calculations go straight to the large model, everything else
    to the small one.
 4. **Verification.** An answer that was cut off, found nothing or is not supported by the
@@ -88,13 +90,16 @@ The [architecture document](docs/architecture.md) has the full request flow and 
 
 ## Features
 
+- **General knowledge:** questions beyond the documents are answered too, labelled as such.
+  A question about your organisation that no document answers is declined, not guessed
+- **Follow-up questions:** "and in Spain?" is understood from the conversation
 - **Multi-tenancy:** isolated documents and caches, API keys, rate limits and daily budgets
 - **Hybrid search:** embeddings for meaning, keywords for names, codes and figures
 - **Cache invalidation:** changing a document, prompt or model retires the affected answers
 - **Concurrency safety:** document updates are locked, and identical simultaneous questions
   are answered once
-- **Web UI:** chat with sources and an explanation of every routing decision, document
-  management, and usage analytics, in light and dark
+- **Web UI:** chats with history and search, formatted answers, the path, cost and sources of
+  every answer, document management and analytics, in light and dark, on desktop and mobile
 - **Choice of models:** Groq, Ollama or any OpenAI-compatible API, set separately for each tier
 - **Provider limits:** short rate limits are waited out, longer ones move to the other model
 - **Observability:** Prometheus metrics, a Grafana dashboard and JSON logs
@@ -160,6 +165,7 @@ Response, shortened:
   "answer": "Full-time employees receive 25 days of paid vacation per calendar year.",
   "cache_hit": false,
   "route": "small",
+  "basis": "documents",
   "model": "openai/gpt-oss-20b",
   "router_reason": "low_complexity",
   "escalated": false,
@@ -170,6 +176,14 @@ Response, shortened:
   ]
 }
 ```
+
+`basis` is `documents`, `general` or `none` (not found). Optional fields of a request:
+
+| Field | Effect |
+|---|---|
+| `mode` | `auto` (default) or `documents`, which never uses general knowledge |
+| `history` | Earlier messages as `{"role": "user" or "assistant", "content": "..."}`, for follow-ups |
+| `use_cache` | `false` always writes a new answer |
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -196,6 +210,7 @@ Settings are environment variables, or entries in a `.env` file copied from
 | `GROQ_API_KEY` | | Key for the default models |
 | `SMALL_MODEL`, `LARGE_MODEL` | `openai/gpt-oss-20b`, `openai/gpt-oss-120b` | Model for each tier |
 | `SMALL_PROVIDER`, `LARGE_PROVIDER` | `groq` | `groq`, `ollama` or `openai` (any compatible API) |
+| `ANSWER_MODE` | `auto` | `documents` declines everything your documents do not answer |
 | `ESCALATION_THRESHOLD` | `0.25` | Lower values improve answers and raise cost. Needs token probabilities |
 | `HYBRID_SEARCH` | `true` | Search by keywords as well as embeddings. Index the documents again after a change |
 | `CACHE_SIMILARITY_THRESHOLD` | `0.90` | Minimum similarity for a cache match |
@@ -263,6 +278,9 @@ local study in about an hour on a 4 GB GPU, using Ollama.
 - With Groq, questions and the retrieved passages are sent to Groq. Use local models for
   documents that must not leave your network.
 - Groq's free tier allows 10 requests a minute and 100 a day per model.
+- General answers come from the model's training. They cannot be checked against a source and may
+  be outdated. There is no web search. The evaluation covers answers from documents only.
+- Follow-ups are recognised by simple English rules and cost one extra small model call.
 - A confident wrong answer from the small model is not noticed. Without token probabilities,
   the check only compares the wording with the sources.
 - The bundled verifier was trained for `qwen3:1.7b`. Retrain it with

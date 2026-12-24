@@ -1,5 +1,8 @@
 # Evaluation
 
+> All results are for answers from documents (`mode: documents`). Answers from general knowledge
+> and follow-up questions were added later and have not been evaluated.
+
 Does caching and routing between a small and a large model save money without hurting the
 answers? This study measures it on public data with real questions, and changed the design
 in several places.

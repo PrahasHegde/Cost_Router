@@ -56,6 +56,7 @@ def info():
     return {
         "name": settings.app_name,
         "auth_required": settings.auth_enabled,
+        "answer_mode": settings.answer_mode,
         "models": {
             "small": {"name": settings.small_model, "provider": settings.small_provider},
             "large": {"name": settings.large_model, "provider": settings.large_provider},

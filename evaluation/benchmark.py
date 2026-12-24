@@ -30,6 +30,7 @@ _storage = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["QDRANT_URL"] = str(Path(_storage.name) / "qdrant")
 os.environ["POSTGRES_URL"] = f"sqlite:///{Path(_storage.name, 'b.sqlite').as_posix()}"
 os.environ["RATE_LIMIT_PER_MINUTE"] = "0"
+os.environ["ANSWER_MODE"] = "documents"
 
 import matplotlib
 

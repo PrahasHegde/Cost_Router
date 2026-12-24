@@ -47,6 +47,7 @@ class Generation:
     truncated: bool = False  # cut off by the token limit
     # Log probability of each answer token; empty if the backend has none.
     logprobs: tuple[float, ...] = ()
+    basis: str = "documents"  # or "general": the model's own knowledge
 
 
 def _seconds(value: str | None) -> float:
