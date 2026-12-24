@@ -1,10 +1,13 @@
-.PHONY: install dev test lint evaluate study benchmark up down
+.PHONY: install dev ui test lint evaluate study benchmark up down
 
 install:
 	python -m pip install -r requirements-dev.txt
 
 dev:
 	python scripts/dev.py
+
+ui:
+	cd frontend && npm ci && npm run build
 
 test:
 	python -m pytest -q

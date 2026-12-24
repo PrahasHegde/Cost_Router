@@ -13,3 +13,5 @@ tests
 deploy
 docs
 evaluation
+**/node_modules
+**/dist

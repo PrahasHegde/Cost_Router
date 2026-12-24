@@ -1,0 +1,54 @@
+# Run the models locally with Ollama instead of Groq (downloads about 5 GB):
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.local-models.yml up --build
+# Add -f deploy/docker-compose.gpu.yml for an NVIDIA GPU. These are the models and
+# settings of docs/evaluation.md.
+services:
+  api:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      SMALL_PROVIDER: ollama
+      LARGE_PROVIDER: ollama
+      SMALL_MODEL: qwen3:1.7b
+      LARGE_MODEL: qwen3:4b-instruct
+      EMBEDDING_PROVIDER: ollama
+      EMBEDDING_MODEL: qwen3-embedding:0.6b
+      EMBEDDING_DIMENSION: 1024
+      QUERY_INSTRUCTION: "Instruct: Given a question, retrieve passages that answer it\nQuery: "
+      RETRIEVAL_MIN_SCORE: 0.42
+      CACHE_JUDGE: large
+      GENERATION_TIMEOUT_SECONDS: 300
+      # GPU with about 4 GB: 22 and 2048 keep both chat models loaded.
+      LARGE_GPU_LAYERS: ${LARGE_GPU_LAYERS:--1}
+      OLLAMA_CONTEXT_TOKENS: ${OLLAMA_CONTEXT_TOKENS:-4096}
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Downloads the models once, then exits. GET /ready reports progress.
+  model-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ollama pull qwen3-embedding:0.6b
+        ollama pull qwen3:1.7b
+        ollama pull qwen3:4b-instruct
+
+volumes:
+  ollama_data:

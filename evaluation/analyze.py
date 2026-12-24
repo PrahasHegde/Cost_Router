@@ -10,6 +10,7 @@ out-of-fold predictions, with whole articles held out.
 import json
 from pathlib import Path
 
+import evaluation.local_models  # noqa: F401  # isort: skip
 import matplotlib
 
 matplotlib.use("Agg")

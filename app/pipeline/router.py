@@ -108,7 +108,11 @@ class CostAwareRouter:
             (f.question_type == "reasoning", 0.5, "reasoning"),
             (f.question_type == "explanation", 0.125, "explanation"),
             (f.context_chars > 3000, 0.125, "large_context"),
-            (f.retrieval_top_score < 0.5, 0.25, "weak_retrieval"),
+            (
+                f.retrieval_top_score < settings.retrieval_min_score + 0.08,
+                0.25,
+                "weak_retrieval",
+            ),
         ]
         fired = [(weight, name) for condition, weight, name in rules if condition]
         return min(1.0, sum(w for w, _ in fired)), [name for _, name in fired]

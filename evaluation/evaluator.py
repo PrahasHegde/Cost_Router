@@ -17,8 +17,10 @@ def load_questions(path: str = "data/eval/questions.json") -> list[dict]:
 
 def _contains(answer: str, phrase: str) -> bool:
     # Whole words only, so that "5" does not match "15" or "1.5".
-    pattern = rf"(?<![\w.,]){re.escape(phrase.strip().lower())}(?!\w|[.,]\d)"
-    return re.search(pattern, answer) is not None
+    # "Health-insurance" and "health insurance" are the same.
+    phrase = phrase.strip().lower().replace("-", " ")
+    pattern = rf"(?<![\w.,]){re.escape(phrase)}(?!\w|[.,]\d)"
+    return re.search(pattern, answer.replace("-", " ")) is not None
 
 
 def is_correct(question: dict, answer: str) -> bool:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import _local  # noqa: F401
 
+import evaluation.local_models  # noqa: F401
 from app.config import settings
 from app.pipeline.verifier import DEFAULT_MODEL, FEATURES
 from evaluation.analyze import load

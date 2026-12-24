@@ -1,6 +1,9 @@
 """Answer the evaluation set with both models and compare routing strategies.
 
     python scripts/run_experiment.py [--output var/experiment.json]
+
+Uses the models from .env. Answers are saved in var/experiment_answers.jsonl, so
+a run that hits a daily rate limit can simply be repeated later.
 """
 
 import argparse
@@ -23,7 +26,11 @@ from evaluation.experiments import compare_strategies, run_both_tiers  # noqa: E
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--questions", default="data/eval/questions.json")
+    parser.add_argument(
+        "--questions",
+        nargs="+",
+        default=["data/eval/questions.json", "data/eval/holdout.json"],
+    )
     parser.add_argument("--documents", default="data/documents")
     parser.add_argument("--output", default="var/experiment.json")
     args = parser.parse_args()
@@ -31,7 +38,8 @@ if __name__ == "__main__":
     db.init_db()
     vector_store.ensure_all()
     ingest_directory(args.documents, "eval")
-    rows = run_both_tiers(load_questions(args.questions), "eval")
+    questions = [q for path in args.questions for q in load_questions(path)]
+    rows = run_both_tiers(questions, "eval")
     report = compare_strategies(rows)
     Path(args.output).write_text(
         json.dumps(

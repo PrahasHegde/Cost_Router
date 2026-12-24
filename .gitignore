@@ -88,3 +88,7 @@ docker-compose.override.yml
 
 # Personal study notes
 /architecture.md
+
+# Web UI (dist/ is covered above)
+node_modules/
+*.tsbuildinfo

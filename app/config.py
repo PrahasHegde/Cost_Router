@@ -24,14 +24,37 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://qdrant:6333"
     # Any SQLAlchemy URL. PostgreSQL and SQLite are supported.
     postgres_url: str = "postgresql://rag:rag@postgres:5432/rag"
-    ollama_url: str = "http://ollama:11434"
+    ollama_url: str = "http://localhost:11434"
 
     # --- Models ----------------------------------------------------------
-    embedding_model: str = "qwen3-embedding:0.6b"
-    embedding_dimension: int = 1024
+    # Each tier picks its own provider: Groq, a local Ollama, or any other API
+    # that is compatible with OpenAI's.
+    small_provider: Literal["groq", "ollama", "openai"] = "groq"
+    large_provider: Literal["groq", "ollama", "openai"] = "groq"
+    small_model: str = "openai/gpt-oss-20b"
+    large_model: str = "openai/gpt-oss-120b"
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_logprobs: bool = False  # enable if the API supports it
+    # Sent to gpt-oss models, which think before they answer.
+    reasoning_effort: Literal["low", "medium", "high"] = "low"
+    small_max_tokens: int = 256
+    large_max_tokens: int = 512
+    generation_timeout_seconds: float = 60
+
+    # --- Embeddings ------------------------------------------------------
+    # "local" runs a small ONNX model on the CPU inside this process. Groq has
+    # no embedding models.
+    embedding_provider: Literal["local", "ollama"] = "local"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dimension: int = 384
+    embedding_cache_dir: str = "var/models"  # where "local" keeps its download
+
+    # --- Only for Ollama -------------------------------------------------
     # Keep the embedding model off the GPU. On a small GPU it would otherwise be
     # evicted by the chat models, and every cache hit would wait for a reload.
-    # Set to false for faster bulk ingestion if all models fit in VRAM.
     embedding_on_cpu: bool = True
     ollama_keep_alive: str = "30m"
     # On a small GPU the two chat models may not fit together, and every switch
@@ -39,20 +62,6 @@ class Settings(BaseSettings):
     # context size keeps both loaded. -1 = let Ollama decide.
     large_gpu_layers: int = -1
     ollama_context_tokens: int = 4096
-    small_model: str = "qwen3:1.7b"
-    # Not plain "qwen3:4b": that build always reasons out loud, which is slow and
-    # leaks into the answer.
-    large_model: str = "qwen3:4b-instruct"
-    # Each tier can use Ollama or any OpenAI-compatible API, so "small" can
-    # be a local model while "large" is a hosted one.
-    small_provider: Literal["ollama", "openai"] = "ollama"
-    large_provider: Literal["ollama", "openai"] = "ollama"
-    openai_base_url: str = "https://api.openai.com/v1"
-    openai_api_key: str = ""
-    openai_logprobs: bool = False  # enable if the API supports it
-    small_max_tokens: int = 256
-    large_max_tokens: int = 512
-    generation_timeout_seconds: float = 300
 
     # --- Vector collections ----------------------------------------------
     document_collection: str = "rag_documents"
@@ -63,7 +72,7 @@ class Settings(BaseSettings):
     cache_similarity_threshold: float = 0.90
     cache_ttl_seconds: int = 86400
     # Let a model confirm that a similar question really has the same answer.
-    cache_judge: Literal["off", "small", "large"] = "large"
+    cache_judge: Literal["off", "small", "large"] = "small"
 
     # --- Versioning ------------------------------------------------------
     # Bump either one to stop serving previously cached answers. Document
@@ -75,11 +84,11 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 5
     # Chunks scoring below this are dropped. If none remain, the question is
     # declined without calling a model.
-    retrieval_min_score: float = 0.42
-    # Put before the question when searching documents. Qwen3 embeddings are
-    # trained with it; set it to "" for models that are not.
+    retrieval_min_score: float = 0.55
+    # Put before the question when searching documents. The embedding model was
+    # trained with it; set it to "" for models that were not.
     query_instruction: str = (
-        "Instruct: Given a question, retrieve passages that answer it\nQuery: "
+        "Represent this sentence for searching relevant passages: "
     )
     chunk_size: int = 400
     chunk_overlap: int = 60
@@ -91,7 +100,9 @@ class Settings(BaseSettings):
     # save money, lower it to favour quality.
     router_threshold: float = 0.5
     # Retry with the large model when the small answer is probably wrong. The
-    # verifier estimates the chance that the large model would fix it.
+    # verifier estimates the chance that the large model would fix it. It needs
+    # token probabilities, which Groq does not return; then an answer escalates if
+    # it was cut off, found nothing or is not supported by the documents.
     escalation_enabled: bool = True
     escalation_threshold: float = 0.25
     # Trained by scripts/train_verifier.py. Empty = the bundled one.
@@ -101,11 +112,11 @@ class Settings(BaseSettings):
     min_groundedness: float = 0.5
 
     # --- Economics -------------------------------------------------------
-    # USD per 1,000 tokens. The defaults are illustrative, not real prices.
-    small_input_cost_per_1k: float = 0.00005
-    small_output_cost_per_1k: float = 0.00010
-    large_input_cost_per_1k: float = 0.00020
-    large_output_cost_per_1k: float = 0.00040
+    # USD per 1,000 tokens: Groq's list prices in December 2026.
+    small_input_cost_per_1k: float = 0.00017
+    small_output_cost_per_1k: float = 0.00036
+    large_input_cost_per_1k: float = 0.00033
+    large_output_cost_per_1k: float = 0.00071
     # Default daily spend per tenant. Once spent, requests stay on the small
     # model until midnight UTC. 0 = unlimited.
     default_daily_budget: float = 0

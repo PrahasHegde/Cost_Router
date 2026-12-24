@@ -19,6 +19,8 @@ os.environ.update(
     ADMIN_API_KEY="",
     VERIFIER_MODEL_PATH="",
     CACHE_JUDGE="off",
+    # Never the real key from .env: no test may reach a paid API.
+    GROQ_API_KEY="test-key",
     EMBEDDING_DIMENSION="256",
     CACHE_SIMILARITY_THRESHOLD="0.9",
     RETRIEVAL_MIN_SCORE="0.2",

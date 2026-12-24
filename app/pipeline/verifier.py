@@ -71,10 +71,8 @@ class Verifier:
 
     def score(
         self, result: Generation, grounded: float, retrieval_top_score: float
-    ) -> float | None:
-        """Chance that escalating helps, or None without token probabilities."""
-        if not result.logprobs:
-            return None
+    ) -> float:
+        """Chance that escalating helps. Needs token probabilities."""
         return self.predict(
             answer_features(result.logprobs, grounded, result.answer, retrieval_top_score)
         )

@@ -10,39 +10,32 @@ services:
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
       QDRANT_URL: http://qdrant:6333
       POSTGRES_URL: postgresql://rag:${POSTGRES_PASSWORD:-rag}@postgres:5432/rag
-      OLLAMA_URL: http://ollama:11434
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
-      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
-      EMBEDDING_ON_CPU: ${EMBEDDING_ON_CPU:-true}
-      SMALL_MODEL: ${SMALL_MODEL:-qwen3:1.7b}
-      LARGE_MODEL: ${LARGE_MODEL:-qwen3:4b-instruct}
-      LARGE_GPU_LAYERS: ${LARGE_GPU_LAYERS:--1}
-      OLLAMA_CONTEXT_TOKENS: ${OLLAMA_CONTEXT_TOKENS:-4096}
-      SMALL_PROVIDER: ${SMALL_PROVIDER:-ollama}
-      LARGE_PROVIDER: ${LARGE_PROVIDER:-ollama}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SMALL_PROVIDER: ${SMALL_PROVIDER:-groq}
+      LARGE_PROVIDER: ${LARGE_PROVIDER:-groq}
+      SMALL_MODEL: ${SMALL_MODEL:-openai/gpt-oss-20b}
+      LARGE_MODEL: ${LARGE_MODEL:-openai/gpt-oss-120b}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CACHE_SIMILARITY_THRESHOLD: ${CACHE_SIMILARITY_THRESHOLD:-0.90}
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-86400}
-      RETRIEVAL_MIN_SCORE: ${RETRIEVAL_MIN_SCORE:-0.42}
+      RETRIEVAL_MIN_SCORE: ${RETRIEVAL_MIN_SCORE:-0.55}
       CHUNK_SIZE: ${CHUNK_SIZE:-400}
       CHUNK_OVERLAP: ${CHUNK_OVERLAP:-60}
       ROUTER_THRESHOLD: ${ROUTER_THRESHOLD:-0.5}
       ESCALATION_THRESHOLD: ${ESCALATION_THRESHOLD:-0.25}
-      CACHE_JUDGE: ${CACHE_JUDGE:-large}
+      CACHE_JUDGE: ${CACHE_JUDGE:-small}
       DEFAULT_DAILY_BUDGET: ${DEFAULT_DAILY_BUDGET:-0}
-      SMALL_INPUT_COST_PER_1K: ${SMALL_INPUT_COST_PER_1K:-0.00005}
-      SMALL_OUTPUT_COST_PER_1K: ${SMALL_OUTPUT_COST_PER_1K:-0.00010}
-      LARGE_INPUT_COST_PER_1K: ${LARGE_INPUT_COST_PER_1K:-0.00020}
-      LARGE_OUTPUT_COST_PER_1K: ${LARGE_OUTPUT_COST_PER_1K:-0.00040}
+      SMALL_INPUT_COST_PER_1K: ${SMALL_INPUT_COST_PER_1K:-0.00017}
+      SMALL_OUTPUT_COST_PER_1K: ${SMALL_OUTPUT_COST_PER_1K:-0.00036}
+      LARGE_INPUT_COST_PER_1K: ${LARGE_INPUT_COST_PER_1K:-0.00033}
+      LARGE_OUTPUT_COST_PER_1K: ${LARGE_OUTPUT_COST_PER_1K:-0.00071}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
       qdrant:
         condition: service_healthy
       postgres:
-        condition: service_healthy
-      ollama:
         condition: service_healthy
 
   qdrant:
@@ -72,32 +65,6 @@ services:
       timeout: 3s
       retries: 20
 
-  ollama:
-    image: ollama/ollama:latest
-    restart: unless-stopped
-    volumes:
-      - ollama_data:/root/.ollama
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  # Downloads the models once, then exits. GET /ready reports progress.
-  model-init:
-    image: ollama/ollama:latest
-    depends_on:
-      ollama:
-        condition: service_healthy
-    environment:
-      OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        ollama pull ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
-        [ "${SMALL_PROVIDER:-ollama}" != ollama ] || ollama pull ${SMALL_MODEL:-qwen3:1.7b}
-        [ "${LARGE_PROVIDER:-ollama}" != ollama ] || ollama pull ${LARGE_MODEL:-qwen3:4b-instruct}
-
   prometheus:
     image: prom/prometheus:latest
     restart: unless-stopped
@@ -125,6 +92,5 @@ services:
 volumes:
   qdrant_data:
   postgres_data:
-  ollama_data:
   prometheus_data:
   grafana_data:

@@ -86,6 +86,7 @@ def test_provider_reads_both_api_formats(monkeypatch):
     }
     model = ModelProvider()
     monkeypatch.setattr(model, "_post", lambda url, *_: replies[url.rsplit("/", 1)[1]])
+    monkeypatch.setattr(settings, "small_provider", "ollama")
     monkeypatch.setattr(settings, "large_provider", "openai")
     small, large = model.generate("small", "s", "u"), model.generate("large", "s", "u")
     assert (small.answer, small.input_tokens, small.truncated) == ("Hi", 5, True)
@@ -191,7 +192,9 @@ def test_stats(indexed):
 
 
 def test_dashboard_and_metrics(client):
-    assert "RAG Cost Router" in client.get("/").text
+    info = client.get("/v1/info").json()
+    assert info["models"]["small"]["name"] == settings.small_model
+    assert "test-key" not in str(info)
     assert "rag_requests_total" in client.get("/metrics").text
 
 

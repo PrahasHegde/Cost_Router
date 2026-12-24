@@ -5,7 +5,7 @@ flowchart TD
     Q[POST /v1/query] --> A[Authenticate, resolve tenant, rate limit]
     A --> E[Embed question]
     E --> C{Similar question cached<br/>and same intent?}
-    C -- yes --> J{Same words, or<br/>large model confirms?}
+    C -- yes --> J{Same words, or<br/>a model confirms?}
     J -- yes --> R[Record and respond]
     J -- no --> F
     C -- no --> F{Same question<br/>in progress?}
@@ -15,19 +15,21 @@ flowchart TD
     D --> T{Comparison or<br/>calculation?}
     T -- no --> S[Small model]
     T -- yes --> L[Large model]
-    S --> V{Verifier: would the<br/>large model fix it?}
-    V -- unlikely --> W[Cache if verified]
-    V -- likely --> L
+    S --> V{Answer good enough?}
+    V -- yes --> W[Cache if verified]
+    V -- no --> L
     L --> W
     W --> R
 ```
 
 | Component | Role |
 |---|---|
-| FastAPI | API, web UI, authentication, rate limiting |
+| React (`frontend/`) | Web UI, built to static files that FastAPI serves |
+| FastAPI | API, authentication, rate limiting |
 | Qdrant | Document chunks and the semantic cache |
 | PostgreSQL | Request log, tenants, budgets, API keys |
-| Ollama / OpenAI-compatible API | Embeddings and both model tiers |
+| Groq | Both model tiers; each can use Ollama or another OpenAI-compatible API instead |
+| fastembed | Embeddings, computed on the CPU inside the API process |
 | Prometheus, Grafana | Metrics and dashboards |
 
 Design rules:
@@ -42,6 +44,12 @@ Design rules:
 - **Identical simultaneous questions are answered once.** The others wait and share it.
 - **Document updates are locked and restartable.** The content hash is written last, so a
   retry after a failure repeats the whole update, including cache invalidation.
+- **Two ways to judge a small answer.** With token probabilities, the trained verifier
+  decides. Groq returns none, so there an answer escalates if it was cut off, found nothing
+  or is not supported by the retrieved text.
+- **Rate limits of the provider are handled, not hidden.** Short ones are waited out. For
+  longer ones the other model answers, and if both are used up the client is told when to
+  retry.
 - **An answer is never lost to bookkeeping.** Failures while caching or logging are
   recorded and the response is still sent.
 
@@ -53,3 +61,4 @@ Code layers, each importing only from those below it:
 | `app/pipeline`, `app/knowledge` | Answering questions, indexing documents |
 | `app/infra` | PostgreSQL, Qdrant, model providers, metrics |
 | `evaluation` | Uses the app; the app never imports it |
+| `frontend` | Talks to the app only through the public API |

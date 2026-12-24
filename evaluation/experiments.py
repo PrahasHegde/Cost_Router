@@ -1,21 +1,59 @@
 """Experiments that measure whether caching and routing actually pay off."""
 
+import hashlib
+import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-from app.infra.providers import provider
+from app.config import settings
+from app.infra.providers import Generation, RateLimitedError, provider
 from app.pipeline.cost import estimate_cost
-from app.pipeline.generator import build_context, generate
+from app.pipeline.generator import SYSTEM_PROMPT, build_context, generate
 from app.pipeline.quality import groundedness, same_intent
 from app.pipeline.retriever import retrieve
 from app.pipeline.router import router
 from app.pipeline.service import NO_ANSWER, should_escalate
 from evaluation.evaluator import is_correct, source_recall
 
+SAVED = Path("var/experiment_answers.jsonl")
+MAX_WAIT = 120  # seconds; anything longer is a daily limit
+
+
+def generate_saved(query: str, documents: list[dict], tier: str) -> tuple[Generation, float]:
+    """Generate and return the latency too, reusing answers from earlier runs.
+
+    Hosted models have daily limits, so an interrupted run must be able to
+    continue the next day without paying for the same answers again.
+    """
+    model = settings.large_model if tier == "large" else settings.small_model
+    recipe = [model, tier, SYSTEM_PROMPT, build_context(documents), query]
+    key = hashlib.sha256(json.dumps(recipe).encode()).hexdigest()
+    if SAVED.exists():
+        for line in SAVED.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            if row["key"] == key:
+                return Generation(**row["result"]), row["latency_ms"]
+    while True:
+        start = time.perf_counter()
+        try:
+            result = generate(query, documents, tier)
+            break
+        except RateLimitedError as exc:
+            if exc.retry_after > MAX_WAIT:
+                raise
+            time.sleep(exc.retry_after + 1)
+    latency_ms = (time.perf_counter() - start) * 1000
+    row = {"key": key, "latency_ms": latency_ms, "result": vars(result)}
+    with SAVED.open("a", encoding="utf-8") as output:
+        output.write(json.dumps(row) + "\n")
+    return result, latency_ms
+
 
 def run_both_tiers(questions: list[dict], tenant_id: str, progress=print) -> list[dict]:
     """Answer every question with both models.
 
-    Every routing strategy can then be scored from the same generations. The
+    Every routing strategy can then be scored from the same generations. Local
     models run one after the other, not alternately: a GPU that only fits one
     would otherwise reload weights for every question.
     """
@@ -35,15 +73,18 @@ def run_both_tiers(questions: list[dict], tenant_id: str, progress=print) -> lis
                 "heuristic_route": router.decide(features).route,
             }
         )
-    for tier in ("small", "large"):
-        warm = False
+    local = "ollama" in (settings.small_provider, settings.large_provider)
+
+    def run_tier(tier: str) -> None:
+        if local:
+            generate("Hello", [], tier)  # keep load time out of the latency
         for question, documents, row in zip(questions, contexts, rows, strict=True):
-            if documents and not warm:
-                generate("Hello", [], tier)  # keep load time out of the latency
-                warm = True
             row[tier] = _run(question, documents, tier)
             verdict = "correct" if row[tier]["correct"] else "WRONG"
             progress(f"{tier:<6}{verdict:<8}{row['id']}", flush=True)
+
+    with ThreadPoolExecutor(1 if local else 2) as pool:
+        list(pool.map(run_tier, ("small", "large")))
     return rows
 
 
@@ -57,9 +98,7 @@ def _run(question: dict, documents: list[dict], tier: str) -> dict:
             "latency_ms": 0.0,
         }
     text = question["question"]
-    start = time.perf_counter()
-    result = generate(text, documents, tier)
-    latency_ms = (time.perf_counter() - start) * 1000
+    result, latency_ms = generate_saved(text, documents, tier)
     grounded = groundedness(result.answer, build_context(documents), text)
     return {
         "answer": result.answer,

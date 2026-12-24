@@ -53,6 +53,7 @@ def test_answer_scoring_matches_whole_numbers():
     assert is_correct(question, "You can carry over **5** days.")
     assert is_correct(question, "It is 5.")
     assert not is_correct(question, "You can carry over 15 days.")
+    assert is_correct({"must_include": [["health insurance"]]}, "Health-insurance is paid.")
     assert not is_correct(question, "You can carry over 5.5 days.")
     assert is_correct({"unanswerable": True}, "I could not find this.")
 
@@ -70,7 +71,6 @@ def test_verifier_uses_the_models_confidence(tmp_path):
         return verifier.score(Generation("25 days", 1, 1, "m", "small", False, logprobs), 1, 1)
 
     assert score(-0.01, -0.02) < 0.5 < score(-2.0, -1.0)
-    assert score() is None
 
     path.write_text(json.dumps({**model, "features": ["other"]}))
     with pytest.raises(ValueError):

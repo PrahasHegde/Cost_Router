@@ -28,6 +28,7 @@ class Source(BaseModel):
     document: str
     chunk_id: str
     score: float
+    text: str = Field("", description="The passage the answer was based on")
 
 
 class QueryResponse(BaseModel):

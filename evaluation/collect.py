@@ -21,6 +21,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import _local  # noqa: F401
 
+import evaluation.local_models  # noqa: F401
+
 OUT = ROOT / "var" / "study"
 OUT.mkdir(parents=True, exist_ok=True)
 os.environ["QDRANT_URL"] = str(OUT / "qdrant")

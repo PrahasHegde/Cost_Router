@@ -4,7 +4,11 @@ Does caching and routing between a small and a large model save money without hu
 answers? This study measures it on public data with real questions, and changed the design
 in several places.
 
-**Findings**
+The study used **local models** (Qwen3 through Ollama) because it needs thousands of calls
+and token probabilities. The application now uses larger models hosted by Groq; a smaller
+comparison with those is [at the end](#hosted-models-on-groq).
+
+**Findings from the local models**
 
 1. **The cache needs a model to check it.** Similarity alone returns the wrong question's
    answer in 19% of hits on Quora questions. Letting the large model compare the two
@@ -172,6 +176,50 @@ starting from an empty cache:
 rate is a property of this workload, not a promise: more distinct questions mean fewer hits.
 The large model is slow here because four clients queue for one laptop GPU.
 
+## Hosted models on Groq
+
+The application's defaults are `openai/gpt-oss-20b` (small) and `openai/gpt-oss-120b` (large),
+with `bge-small-en-v1.5` for embeddings. Groq's free tier allows 100 requests per model and
+day, so this comparison uses only the 65 policy questions and not SQuAD. 41 of the questions
+had been used to adjust the routing rules.
+
+| Strategy | Correct | Cost |
+|---|---|---|
+| Always small | 62 of 65 (95%) | 49% |
+| **Routing (default)** | **63 of 65 (97%)** | **73%** |
+| Always large | 63 of 65 (97%) | 100% |
+
+Prices are Groq's list prices in December 2026. The median answer took 0.35 s with either model.
+
+- **The three strategies are equally good here.** One question is not a difference. These
+  questions are too easy to separate the two models, so they cannot show what routing is worth.
+- **Routing has less to gain than in the local study.** The large model costs only twice as
+  much as the small one, so an escalated question costs about 1.5 times a direct large answer.
+  For documents this simple, always using the small model would be the better choice.
+- **The trained verifier does not run**, because Groq returns no token probabilities. An
+  answer escalates if it was cut off, says that nothing was found or is not supported by the
+  sources. That happened to 4 of 46 small answers, all of them questions without an answer.
+- **Not measured:** the 20B model as a judge of cache matches, and a load test. Both need more
+  requests than the free tier allows.
+
+The answers are in [results_groq.json](results_groq.json).
+
+### Choice of the embedding model
+
+Groq has no embedding models, so a small one runs inside the application. Compared with the
+one from the study, on 1,000 Quora and 300 PAWS pairs, by average precision:
+
+| Model | Quora | PAWS | Runs in |
+|---|---|---|---|
+| **`bge-small-en-v1.5`** | **0.80** | 0.64 | the API process, about 8 ms |
+| `all-MiniLM-L6-v2` | 0.79 | 0.67 | the API process, about 6 ms |
+| `qwen3-embedding:0.6b` | 0.79 | 0.75 | Ollama |
+
+At a threshold of 0.90 with the intent guard, `bge-small` finds 53% of the Quora duplicates
+with 46 false hits, `qwen3-embedding` 40% with 33. It is worse at reordered words (PAWS), so
+the check by a model matters even more. On the policy questions, the right document is among
+the retrieved passages 99% of the time.
+
 ## Limits
 
 - Containing the reference answer is a lenient test: a rambling answer can pass, and a
@@ -179,7 +227,7 @@ The large model is slow here because four clients queue for one laptop GPU.
 - Wikipedia questions are not support tickets. The bundled verifier was trained on them, so
   retrain it on your own questions before relying on its threshold.
 - The threshold 0.25 was chosen after looking at these results, which flatters it slightly.
-- Prices are illustrative, and latency is from one laptop.
+- Prices in the local study are illustrative, and its latency is from one laptop.
 
 ## Reproduce
 
@@ -190,7 +238,11 @@ make study                # about an hour on a 4 GB GPU, resumable
 ```
 
 `python -m evaluation.analyze` rebuilds all tables and figures in seconds from the collected
-answers. The numbers are in [results.json](results.json).
+answers. The numbers are in [results.json](results.json). These commands always use the local
+models, whatever `.env` says ([local_models.py](../evaluation/local_models.py)).
+
+`python scripts/run_experiment.py` repeats the Groq comparison with the models from `.env`. It
+saves every answer, so it can continue the next day if it reaches the daily limit.
 
 Datasets: [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) (CC BY-SA 4.0),
 [Quora Question Pairs](https://huggingface.co/datasets/nyu-mll/glue) through GLUE,

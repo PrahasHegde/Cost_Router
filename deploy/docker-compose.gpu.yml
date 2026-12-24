@@ -1,4 +1,4 @@
-# NVIDIA GPU: docker compose -f docker-compose.yml -f deploy/docker-compose.gpu.yml up
+# NVIDIA GPU for Ollama. Use it together with docker-compose.local-models.yml.
 services:
   ollama:
     deploy:

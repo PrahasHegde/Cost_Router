@@ -1,5 +1,6 @@
 """Concurrency and partial failures."""
 
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -8,8 +9,14 @@ from contextlib import nullcontext
 import httpx
 import pytest
 
+from app.config import settings
 from app.infra import db
-from app.infra.providers import ModelProvider, ProviderError, provider
+from app.infra.providers import (
+    ModelProvider,
+    ProviderError,
+    RateLimitedError,
+    provider,
+)
 from app.infra.vector_store import vector_store
 from app.knowledge import ingest
 from tests.test_cache import QUESTION, ask
@@ -110,3 +117,50 @@ def test_repeated_questions_are_embedded_once(monkeypatch):
     monkeypatch.setattr(model, "embed", lambda t: calls.append(t) or [[1.0, 2.0]])
     assert model.embed_query("q") == model.embed_query("q") == [1.0, 2.0]
     assert len(calls) == 1
+
+
+def test_groq_request_format(monkeypatch):
+    """gpt-oss needs room to think, and Groq rejects unknown parameters."""
+    seen = []
+
+    def reply(request):
+        seen.append(json.loads(request.content))
+        choice = {"message": {"content": "25 days."}, "finish_reason": "stop"}
+        usage = {"prompt_tokens": 90, "completion_tokens": 40}
+        return httpx.Response(200, json={"choices": [choice], "usage": usage})
+
+    model = ModelProvider()
+    model.http = httpx.Client(transport=httpx.MockTransport(reply))
+    monkeypatch.setattr(settings, "small_provider", "groq")
+    monkeypatch.setattr(settings, "small_model", "openai/gpt-oss-20b")
+    result = model.generate("small", "system", "user", max_tokens=3)
+    assert (result.answer, result.input_tokens, result.output_tokens) == ("25 days.", 90, 40)
+    assert seen[0]["max_completion_tokens"] > 500
+    assert seen[0]["reasoning_effort"] == "low"
+    assert "logprobs" not in seen[0]
+
+
+def test_long_rate_limits_are_reported_at_once(monkeypatch):
+    calls = []
+
+    def reply(request):
+        calls.append(1)
+        return httpx.Response(429, headers={"retry-after": "864"})
+
+    model = ModelProvider()
+    model.http = httpx.Client(transport=httpx.MockTransport(reply))
+    with pytest.raises(RateLimitedError) as caught:
+        model._post("http://model/x", {})
+    assert caught.value.retry_after == 864
+    assert len(calls) == 1
+
+
+def test_rate_limit_message_tells_the_user_when_to_retry(indexed, monkeypatch):
+    def limited(*args, **kwargs):
+        raise RateLimitedError("limited", 864)
+
+    monkeypatch.setattr("app.infra.providers.provider.generate", limited)
+    response = indexed.post("/v1/query", json={"query": "How many vacation days?"})
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "864"
+    assert "14 minutes" in response.json()["detail"]

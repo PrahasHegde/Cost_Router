@@ -1,0 +1,1343 @@
+{
+ "small_model": "openai/gpt-oss-20b",
+ "large_model": "openai/gpt-oss-120b",
+ "strategies": [
+  {
+   "strategy": "always small",
+   "accuracy": 0.9538461538461539,
+   "cost": 0.00572491,
+   "mean_latency_ms": 322.52798461540806,
+   "large_share": 0.0
+  },
+  {
+   "strategy": "always large",
+   "accuracy": 0.9692307692307692,
+   "cost": 0.011622249999999995,
+   "mean_latency_ms": 313.51016153845336,
+   "large_share": 1.0
+  },
+  {
+   "strategy": "router",
+   "accuracy": 0.9692307692307692,
+   "cost": 0.007794400000000001,
+   "mean_latency_ms": 316.25959538462035,
+   "large_share": 0.2923076923076923
+  },
+  {
+   "strategy": "router + escalation",
+   "accuracy": 0.9692307692307692,
+   "cost": 0.00843947,
+   "mean_latency_ms": 334.12917538461653,
+   "large_share": 0.35384615384615387
+  },
+  {
+   "strategy": "oracle",
+   "accuracy": 0.9846153846153847,
+   "cost": 0.00606865,
+   "mean_latency_ms": 321.02424923079104,
+   "large_share": 0.046153846153846156
+  }
+ ],
+ "rows": [
+  {
+   "id": "vacation_001",
+   "question": "How many vacation days do full-time employees receive?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Full-time employees receive 25 days of paid vacation per calendar year.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010196,
+    "latency_ms": 375.33289999964836
+   },
+   "large": {
+    "answer": "Full-time employees receive **25 days** of paid vacation per calendar year.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020041000000000001,
+    "latency_ms": 218.55030000006082
+   }
+  },
+  {
+   "id": "vacation_002",
+   "question": "How far in advance should vacation normally be requested?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Vacation requests should normally be submitted at least **two weeks** before the requested vacation period.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010470999999999999,
+    "latency_ms": 310.73449999985314
+   },
+   "large": {
+    "answer": "Vacation requests should normally be submitted **at least two weeks** before the requested vacation period.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021154,
+    "latency_ms": 175.79220000015994
+   }
+  },
+  {
+   "id": "remote_001",
+   "question": "When can employees work remotely?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Employees may work remotely when their role is suitable for remote work and their manager approves the arrangement. Remote work is limited to 3 days per week, and employees must be reachable during core hours (10:00 – 15:00). Working from another country is allowed for up to 20 working days per calendar year, requiring approval from both the manager and HR at least 30 days in advance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00014394,
+    "latency_ms": 421.8731000000844
+   },
+   "large": {
+    "answer": "Employees may work remotely when their role is suitable for remote work and they have manager approval, with the arrangement limited to 3 days per week and at least one shared office day per team. During remote work they must be reachable during core hours (10:00 – 15:00).",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00024853,
+    "latency_ms": 251.2872000002062
+   }
+  },
+  {
+   "id": "remote_002",
+   "question": "Can employees request company equipment for remote work?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Yes. Employees approved for remote work can request standard company equipment.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.066000000000002e-05,
+    "latency_ms": 574.5090000000346
+   },
+   "large": {
+    "answer": "Yes. Employees approved for remote work can request the standard company equipment (a laptop, one monitor, a keyboard, a mouse, and a headset).",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020186000000000002,
+    "latency_ms": 402.9713999998421
+   }
+  },
+  {
+   "id": "benefits_001",
+   "question": "What benefits may eligible full-time employees receive?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Eligible full-time employees may receive health insurance, retirement benefits, paid vacation, paid sick leave, and other benefits. The company pays 80 % of the health-insurance premium for the employee and 50 % for registered dependents, matches employee contributions to the retirement plan up to 5 % of gross salary (fully vested after 3 years), and provides an annual learning budget of €1,500 that does not carry over.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00015315,
+    "latency_ms": 382.71339999982956
+   },
+   "large": {
+    "answer": "Eligible full-time employees may receive health-insurance coverage (with the company paying 80 % of the premium for the employee and 50 % for registered dependents), retirement benefits (company matching contributions up to 5 % of gross salary, fully vested after three years), paid vacation, paid sick leave, a one-time home-office allowance of 400 euros, and an annual learning budget of 1,500 euros for courses, books and conferences.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00030130999999999995,
+    "latency_ms": 508.71239999969475
+   }
+  },
+  {
+   "id": "compare_001",
+   "question": "Compare the vacation policy with the remote work policy.",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "The vacation policy grants full-time employees 25 paid days per year, prorates for part-time and new hires, and requires requests to be submitted at least two weeks in advance (six weeks for >10 consecutive days). It allows up to 5 unused days to carry over, expiring March 31, and forfeits unused days unless employment ends. The remote work policy limits remote work to 3 days per week, requires manager approval, mandates core-hour availability (10:00-15:00), and provides standard equipment (laptop, monitor, keyboard, mouse, headset). Thus, vacation focuses on paid leave accrual and scheduling, while remote work focuses on work-location flexibility, daily limits, and equipment.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00014578000000000003,
+    "latency_ms": 472.8855999996995
+   },
+   "large": {
+    "answer": "The vacation policy governs paid time off, while the remote-work policy governs where and how work is performed.\n\n* **Scope** – Vacation policy applies only to full-time and part-time employees’ entitlement to paid days off (25 days per year for full-time, prorated for part-time, with rules for accrual, carry-over, advance notice, and maximum consecutive days). The remote-work policy applies to employees whose roles allow remote work, limiting remote days to three per week, requiring a shared office day, and specifying equipment and availability requirements.  \n* **Approval & Scheduling** – Vacation requests must be submitted at least two weeks in advance (six weeks for >10 consecutive days) and managers must respond within three working days. Remote work must be approved by the employee’s manager and the employee must be reachable during core hours (10:00-15:00).  \n* **Other Conditions** – Vacation cannot be taken in the first month of employment without an exception, and unused days beyond five may be forfeited. Remote work also has security constraints (confidential documents must not be printed at home) and equipment provisions (laptop, monitor, keyboard, mouse, headset).",
+    "correct": false,
+    "escalate": false,
+    "cost": 0.00035441999999999993,
+    "latency_ms": 678.9971999996851
+   }
+  },
+  {
+   "id": "vacation_003",
+   "question": "How many unused vacation days can I carry over?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Up to **5 unused vacation days** may be carried over into the next calendar year.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010220000000000002,
+    "latency_ms": 402.9977999998664
+   },
+   "large": {
+    "answer": "You may carry over up to 5 unused vacation days into the next calendar year.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022373,
+    "latency_ms": 343.172400000185
+   }
+  },
+  {
+   "id": "vacation_004",
+   "question": "When do carried-over vacation days expire?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Carried-over vacation days expire on **March 31**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.562000000000001e-05,
+    "latency_ms": 441.9446000001699
+   },
+   "large": {
+    "answer": "Carried-over vacation days expire on **March 31**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00018888,
+    "latency_ms": 317.38350000023274
+   }
+  },
+  {
+   "id": "vacation_005",
+   "question": "I want to take 15 working days off in a row. How early must I ask?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "For a request of more than 10 consecutive working days, you must submit it at least six weeks in advance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00011751,
+    "latency_ms": 404.68920000012076
+   },
+   "large": {
+    "answer": "You must submit the request at least six weeks in advance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020972,
+    "latency_ms": 155.29449999985445
+   }
+  },
+  {
+   "id": "vacation_006",
+   "question": "If I join on September 1, how many vacation days do I get this year?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "You would receive **8 vacation days** for the year (2 days × 4 full months remaining).",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00011915000000000001,
+    "latency_ms": 342.63460000011037
+   },
+   "large": {
+    "answer": "You would receive 8 vacation days for the current calendar year (2 days × 4 full months remaining: September, October, November, December).",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00026825,
+    "latency_ms": 252.7430000000095
+   }
+  },
+  {
+   "id": "vacation_007",
+   "question": "I have 9 unused vacation days at the end of December. How many will I lose?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "You will lose 4 unused vacation days. Only up to 5 days may be carried over into the next calendar year; the remaining 4 are forfeited.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00012227,
+    "latency_ms": 368.27480000010837
+   },
+   "large": {
+    "answer": "You can carry over a maximum of 5 unused vacation days, so the remaining 4 days will be forfeited.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00021366,
+    "latency_ms": 263.43109999970693
+   }
+  },
+  {
+   "id": "remote_003",
+   "question": "How many days per week can I work from home?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "You can work from home up to **3 days per week**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010495,
+    "latency_ms": 312.528100000236
+   },
+   "large": {
+    "answer": "You can work from home up to **3 days per week**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020910999999999998,
+    "latency_ms": 368.10849999983475
+   }
+  },
+  {
+   "id": "remote_004",
+   "question": "What are the core hours?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Core hours are 10:00 to 15:00.",
+    "correct": true,
+    "escalate": false,
+    "cost": 7.811e-05,
+    "latency_ms": 320.07320000002437
+   },
+   "large": {
+    "answer": "The core hours are 10:00 to 15:00.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00015630999999999997,
+    "latency_ms": 357.65779999974256
+   }
+  },
+  {
+   "id": "remote_005",
+   "question": "Who has to approve working from another country, and how far ahead?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Working from another country must be approved by both the manager and the HR department, and the approval must be obtained at least 30 days in advance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010856,
+    "latency_ms": 162.26389999974344
+   },
+   "large": {
+    "answer": "Both the employee’s manager and the HR department must approve working from another country, and the approval must be obtained at least 30 days in advance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022343000000000002,
+    "latency_ms": 391.5684999997211
+   }
+  },
+  {
+   "id": "remote_006",
+   "question": "What is the home office allowance?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "The home office allowance is 400 euros.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010137000000000001,
+    "latency_ms": 106.87349999989237
+   },
+   "large": {
+    "answer": "The home office allowance is a one-time payment of **400 euros**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020987,
+    "latency_ms": 194.97510000019247
+   }
+  },
+  {
+   "id": "benefits_002",
+   "question": "How much of the health insurance premium does the company pay for me and for my dependents?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "The company pays 80 percent of the health insurance premium for you and 50 percent for registered dependents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00011205000000000001,
+    "latency_ms": 239.62820000042484
+   },
+   "large": {
+    "answer": "The company pays **80 % of the health-insurance premium for the employee** and **50 % for registered dependents**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022519,
+    "latency_ms": 384.0564000001905
+   }
+  },
+  {
+   "id": "benefits_003",
+   "question": "How much can I spend on courses each year?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "You can spend up to **1,500 euros** on courses each year.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010314,
+    "latency_ms": 302.5477999999566
+   },
+   "large": {
+    "answer": "You can spend up to **1,500 euros per year** on courses, books and conferences.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020634,
+    "latency_ms": 248.8469999998415
+   }
+  },
+  {
+   "id": "benefits_004",
+   "question": "My gross salary is 4000 euros per month. What is the maximum monthly retirement match in euros?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "The maximum monthly retirement match is 200 euros.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.000116,
+    "latency_ms": 362.13379999981044
+   },
+   "large": {
+    "answer": "The company matches employee contributions up to 5 % of gross salary, so with a €4,000 monthly salary the maximum retirement match is €200 per month.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00023714,
+    "latency_ms": 380.71149999996123
+   }
+  },
+  {
+   "id": "benefits_005",
+   "question": "Is there a car allowance?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "No, the company does not provide a car allowance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.481000000000001e-05,
+    "latency_ms": 167.56800000030125
+   },
+   "large": {
+    "answer": "No, the company does not provide a car allowance.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00016519,
+    "latency_ms": 367.3739000000751
+   }
+  },
+  {
+   "id": "benefits_006",
+   "question": "When are matched retirement contributions fully vested?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Matched retirement contributions are fully vested after **3 years of service**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.898000000000002e-05,
+    "latency_ms": 340.7284000004438
+   },
+   "large": {
+    "answer": "Matched contributions are fully vested after **3 years of service**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00019751,
+    "latency_ms": 187.24880000036137
+   }
+  },
+  {
+   "id": "expenses_001",
+   "question": "What is the deadline for submitting an expense report?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Expense reports must be submitted within **30 days** of the expense.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.735000000000001e-05,
+    "latency_ms": 337.86589999999705
+   },
+   "large": {
+    "answer": "Expense reports must be submitted within 30 days of the expense.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0002021,
+    "latency_ms": 350.29549999990195
+   }
+  },
+  {
+   "id": "expenses_002",
+   "question": "From what amount do I need a receipt?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Receipts are required for every expense above **25 euros**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010311000000000001,
+    "latency_ms": 250.19149999980073
+   },
+   "large": {
+    "answer": "Receipts are required for every expense above 25 euros.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0002083,
+    "latency_ms": 352.3568999999043
+   }
+  },
+  {
+   "id": "expenses_003",
+   "question": "Can I fly business class on a 6 hour flight?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "No. Business class is permitted only for flights longer than 8 hours and requires director approval.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.272000000000001e-05,
+    "latency_ms": 365.889000000152
+   },
+   "large": {
+    "answer": "No. Business class is permitted only for flights longer than 8 hours and requires director approval, so a 6-hour flight does not qualify.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00017824,
+    "latency_ms": 215.4272999996465
+   }
+  },
+  {
+   "id": "expenses_004",
+   "question": "Calculate the total meal allowance for a 3 day international trip.",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "The daily meal allowance for an international trip is 60 euros.  \nFor a 3-day trip: 60 euros × 3 = 180 euros.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00011972000000000001,
+    "latency_ms": 218.87889999970866
+   },
+   "large": {
+    "answer": "The daily meal allowance for international trips is 60 euros. For a 3-day trip the total is 60 × 3 = **180 euros**.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00023105,
+    "latency_ms": 369.2441000002873
+   }
+  },
+  {
+   "id": "expenses_005",
+   "question": "How much more per night can I spend on a hotel in a capital city than elsewhere?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "You can spend 60 euros more per night on a hotel in a capital city than elsewhere.",
+    "correct": true,
+    "escalate": false,
+    "cost": 5.979e-05,
+    "latency_ms": 355.65390000010666
+   },
+   "large": {
+    "answer": "You can spend **60 euros more per night** in a capital city (220 € vs 160 €).",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00013497,
+    "latency_ms": 230.16710000001694
+   }
+  },
+  {
+   "id": "expenses_006",
+   "question": "What do I get for driving 200 kilometres in my own car?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "You would receive 200 km × 0.30 €/km = 60 € for driving 200 kilometres in your own car.",
+    "correct": true,
+    "escalate": false,
+    "cost": 7.662000000000001e-05,
+    "latency_ms": 261.9779000001472
+   },
+   "large": {
+    "answer": "You would be reimbursed 200 km × 0.30 € / km = **60 euros**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00014671999999999998,
+    "latency_ms": 382.44170000007216
+   }
+  },
+  {
+   "id": "security_001",
+   "question": "How long must passwords be?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Passwords must have at least **14 characters**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.578000000000001e-05,
+    "latency_ms": 344.85440000025847
+   },
+   "large": {
+    "answer": "Passwords must be at least 14 characters long.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00019122,
+    "latency_ms": 412.3979999999392
+   }
+  },
+  {
+   "id": "security_002",
+   "question": "My laptop was stolen. What do I need to do and how quickly?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Report the theft to the IT security team by calling the security hotline within **1 hour** of discovering the loss.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.525000000000001e-05,
+    "latency_ms": 393.2592000001023
+   },
+   "large": {
+    "answer": "You must report the stolen laptop to the IT security team within 1 hour of discovery by calling the security hotline.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00014092,
+    "latency_ms": 411.50400000015
+   }
+  },
+  {
+   "id": "security_003",
+   "question": "How long is customer data kept after a contract ends?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Customer data is retained for 7 years after a contract ends and is then deleted.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.554000000000001e-05,
+    "latency_ms": 513.387800000146
+   },
+   "large": {
+    "answer": "Customer data is retained for **7 years** after a contract ends.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00018868000000000002,
+    "latency_ms": 346.2894000003871
+   }
+  },
+  {
+   "id": "security_004",
+   "question": "Can I install software from the internet if I really need it?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "No. Software may be installed only from the company software catalogue, and any exception requires written approval from the IT security team.",
+    "correct": true,
+    "escalate": false,
+    "cost": 6.244e-05,
+    "latency_ms": 428.2092000003104
+   },
+   "large": {
+    "answer": "No. Software may be installed only from the company software catalogue, and any exceptions require written approval from the IT security team.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00011906,
+    "latency_ms": 368.4454999997797
+   }
+  },
+  {
+   "id": "sick_001",
+   "question": "When do I need a medical certificate?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "A medical certificate is required from the fourth calendar day of illness. For caring for a sick child, a certificate is required from the first day. If you become ill during vacation and provide a certificate, the affected vacation days are credited back.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.898000000000002e-05,
+    "latency_ms": 236.3945999995849
+   },
+   "large": {
+    "answer": "You need a medical certificate **from the fourth calendar day of your own illness** (the company may request it earlier in individual cases).  \nIf you are caring for a sick child under 12, a medical certificate is required **from the first day** of the child’s illness.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021705999999999999,
+    "latency_ms": 434.5048999998653
+   }
+  },
+  {
+   "id": "sick_002",
+   "question": "How long do I receive my full salary when I am ill?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Employees receive full salary for up to **6 weeks** of illness.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010355000000000001,
+    "latency_ms": 391.49889999998777
+   },
+   "large": {
+    "answer": "You receive your full salary for up to 6 weeks of illness.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021489000000000002,
+    "latency_ms": 802.72930000001
+   }
+  },
+  {
+   "id": "sick_003",
+   "question": "What happens to my vacation days if I get sick during vacation?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "If you become ill during vacation and provide a medical certificate, the affected vacation days are credited back.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00011420000000000001,
+    "latency_ms": 477.29660000004515
+   },
+   "large": {
+    "answer": "If you become ill while on vacation and provide a medical certificate, the vacation days you would have used are credited back to you.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022242,
+    "latency_ms": 456.9747999998981
+   }
+  },
+  {
+   "id": "compare_002",
+   "question": "Compare the notification rules for sick leave, vacation and working abroad.",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": false,
+    "escalate": true,
+    "cost": 0.00010283,
+    "latency_ms": 344.41259999994145
+   },
+   "large": {
+    "answer": "Employees must inform their manager before 9:30 on the first day of a sick-leave absence. Vacation requests should normally be submitted at least two weeks before the requested vacation period, and vacation cannot be taken during the first month of employment unless the manager grants an exception. No notification rules for working abroad are provided in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00026743,
+    "latency_ms": 294.9359999997796
+   }
+  },
+  {
+   "id": "compare_003",
+   "question": "What is the difference between unused vacation days and unused learning budget at year end?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "Unused vacation days may be carried over up to 5 days into the next calendar year, but they expire on March 31 and are forfeited if not used (except they are paid out if employment ends). Unused learning budget does **not** carry over at all; any unused amount is lost at year-end.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00013972000000000002,
+    "latency_ms": 403.88389999998253
+   },
+   "large": {
+    "answer": "Unused vacation days can be carried over into the next calendar year (up to 5 days) and any carried-over days expire on 31 March; otherwise they are forfeited, although if employment ends the remaining days are paid out with the final salary. In contrast, the annual learning budget “does not carry over” and there is no provision for any payout of unused funds.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00028286,
+    "latency_ms": 583.724600000096
+   }
+  },
+  {
+   "id": "unanswerable_001",
+   "question": "What is the company's parental leave policy?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 9.396e-05,
+    "latency_ms": 279.24080000002505
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00018833,
+    "latency_ms": 278.72119999983624
+   }
+  },
+  {
+   "id": "unanswerable_002",
+   "question": "Who is the chief executive officer?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  },
+  {
+   "id": "unanswerable_003",
+   "question": "How many employees work at the company?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00010127,
+    "latency_ms": 355.68670000020575
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00020749,
+    "latency_ms": 145.08599999999205
+   }
+  },
+  {
+   "id": "unanswerable_004",
+   "question": "What is the capital of Australia?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  },
+  {
+   "id": "unanswerable_005",
+   "question": "Does the company offer stock options?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 7.71e-05,
+    "latency_ms": 640.9636999997019
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00014167,
+    "latency_ms": 402.58289999974295
+   }
+  },
+  {
+   "id": "unanswerable_006",
+   "question": "How do I bake sourdough bread?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  },
+  {
+   "id": "holdout_001",
+   "question": "Until when can managers take to respond to a vacation request?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Managers must respond to a vacation request within **3 working days**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010323,
+    "latency_ms": 412.7140000000509
+   },
+   "large": {
+    "answer": "Managers must respond to a vacation request within 3 working days.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021215,
+    "latency_ms": 435.98999999994703
+   }
+  },
+  {
+   "id": "holdout_002",
+   "question": "Can I go on vacation in my first month?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "No, vacation cannot be taken during the first month of employment unless the manager grants an exception.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010991000000000001,
+    "latency_ms": 361.15830000017013
+   },
+   "large": {
+    "answer": "No—you cannot take vacation during your first month of employment unless your manager grants an exception.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022737,
+    "latency_ms": 391.41590000008364
+   }
+  },
+  {
+   "id": "holdout_003",
+   "question": "I am taking 4 days off. How far ahead should I ask?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "You should submit your request at least two weeks before the start of the vacation period.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010664000000000001,
+    "latency_ms": 310.8690999997634
+   },
+   "large": {
+    "answer": "You should submit your vacation request at least two weeks before the planned time off.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020467,
+    "latency_ms": 202.2412000001168
+   }
+  },
+  {
+   "id": "holdout_004",
+   "question": "Which equipment do I get for working at home?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "You receive a laptop, one monitor, a keyboard, a mouse, and a headset.",
+    "correct": true,
+    "escalate": false,
+    "cost": 7.020000000000001e-05,
+    "latency_ms": 193.876100000125
+   },
+   "large": {
+    "answer": "You will receive a laptop, one monitor, a keyboard, a mouse, and a headset for working at home.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00014668,
+    "latency_ms": 452.57760000004055
+   }
+  },
+  {
+   "id": "holdout_005",
+   "question": "May I print confidential documents at home?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "No, confidential documents must not be printed at home.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.75e-05,
+    "latency_ms": 359.2026999999689
+   },
+   "large": {
+    "answer": "No, confidential documents must not be printed at home.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00017811,
+    "latency_ms": 601.6466999999466
+   }
+  },
+  {
+   "id": "holdout_006",
+   "question": "I plan to work from Spain for 25 working days this year. Is that allowed?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": false,
+    "escalate": true,
+    "cost": 0.00011121,
+    "latency_ms": 360.88690000042334
+   },
+   "large": {
+    "answer": "No. Working from another country is allowed for up to 20 working days per calendar year, so 25 working days exceeds the permitted limit.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00023412,
+    "latency_ms": 454.80529999986175
+   }
+  },
+  {
+   "id": "holdout_007",
+   "question": "How long is the probation period before benefits start?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Employees become eligible for benefits after completing a probation period of **6 months**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.892000000000001e-05,
+    "latency_ms": 440.62750000011874
+   },
+   "large": {
+    "answer": "The probation period is **6 months** before employees become eligible for benefits.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00019594,
+    "latency_ms": 295.3751000000011
+   }
+  },
+  {
+   "id": "holdout_008",
+   "question": "Can I lease a bicycle through the company?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Yes. Employees may lease a bicycle through the company.",
+    "correct": true,
+    "escalate": false,
+    "cost": 5.9170000000000004e-05,
+    "latency_ms": 389.6511000002647
+   },
+   "large": {
+    "answer": "Yes, you may lease a bicycle through the company.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00012509,
+    "latency_ms": 352.47879999997167
+   }
+  },
+  {
+   "id": "holdout_009",
+   "question": "I have worked here for 2 years. Are my matched retirement contributions fully vested?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "No, matched retirement contributions are fully vested only after 3 years of service.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00011321000000000001,
+    "latency_ms": 367.8669999999329
+   },
+   "large": {
+    "answer": "No. Matched retirement contributions become fully vested only after 3 years of service, and you have been employed for 2 years.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00022752,
+    "latency_ms": 209.8729999997886
+   }
+  },
+  {
+   "id": "holdout_010",
+   "question": "What is the hotel limit per night in a capital city?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "The hotel limit per night in a capital city is **220 euros**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 5.6970000000000005e-05,
+    "latency_ms": 168.90180000018518
+   },
+   "large": {
+    "answer": "The hotel limit per night in a capital city is **220 euros**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00013015,
+    "latency_ms": 221.89350000007835
+   }
+  },
+  {
+   "id": "holdout_011",
+   "question": "Does the company reimburse alcohol?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "No. Alcohol is never reimbursed.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.265e-05,
+    "latency_ms": 205.78089999980875
+   },
+   "large": {
+    "answer": "No, the company does not reimburse alcohol.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0001659,
+    "latency_ms": 182.16060000031575
+   }
+  },
+  {
+   "id": "holdout_012",
+   "question": "I bought something for 20 euros on a trip. Do I need a receipt?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "No, a receipt is not required for a 20-euro expense, because receipts are only required for expenses above 25 euros.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.795000000000001e-05,
+    "latency_ms": 496.9219999998131
+   },
+   "large": {
+    "answer": "No, a receipt is not required for a 20-euro expense, since receipts are only required for expenses above 25 euros.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00018940000000000002,
+    "latency_ms": 376.5141999997468
+   }
+  },
+  {
+   "id": "holdout_013",
+   "question": "When do company laptops lock themselves?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Company laptops lock automatically after **5 minutes of inactivity**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.605e-05,
+    "latency_ms": 352.5744000003215
+   },
+   "large": {
+    "answer": "Company laptops lock automatically after **5 minutes of inactivity**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00020458000000000002,
+    "latency_ms": 448.85340000018914
+   }
+  },
+  {
+   "id": "holdout_014",
+   "question": "What should I do with a phishing email?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Forward the suspected phishing email to the security team and do not delete it.",
+    "correct": true,
+    "escalate": false,
+    "cost": 5.4290000000000004e-05,
+    "latency_ms": 1355.4567999999563
+   },
+   "large": {
+    "answer": "Forward the phishing email to the security team and do not delete it.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010012,
+    "latency_ms": 159.11770000002434
+   }
+  },
+  {
+   "id": "holdout_015",
+   "question": "My password has 12 characters. Is that long enough?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "No, the policy requires passwords to have at least 14 characters.",
+    "correct": true,
+    "escalate": false,
+    "cost": 5.660000000000001e-05,
+    "latency_ms": 112.07820000026913
+   },
+   "large": {
+    "answer": "No. The policy requires passwords to have at least 14 characters, so a 12-character password is not long enough.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0001217,
+    "latency_ms": 423.81109999996625
+   }
+  },
+  {
+   "id": "holdout_016",
+   "question": "By what time must I report that I am ill?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "You must inform your manager before **9:30** on the first day of absence.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00010235,
+    "latency_ms": 304.8146999999517
+   },
+   "large": {
+    "answer": "You must inform your manager before 9:30 on the first day of your absence.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021123,
+    "latency_ms": 406.7488000000594
+   }
+  },
+  {
+   "id": "holdout_017",
+   "question": "How many days can I take to look after a sick child?",
+   "unanswerable": false,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "Employees may take up to **10 days per year** to care for a sick child under the age of 12.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.752000000000002e-05,
+    "latency_ms": 173.47030000019004
+   },
+   "large": {
+    "answer": "You may take up to 10 days per year to care for a sick child under the age of 12.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00018545,
+    "latency_ms": 507.5547000001279
+   }
+  },
+  {
+   "id": "holdout_018",
+   "question": "My child is 13 and ill. Can I take child sick days?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": false,
+    "escalate": true,
+    "cost": 7.564000000000001e-05,
+    "latency_ms": 338.2072999997945
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": false,
+    "escalate": true,
+    "cost": 0.00013187,
+    "latency_ms": 196.02270000041244
+   }
+  },
+  {
+   "id": "holdout_019",
+   "question": "Compare the meal allowances for domestic and international trips.",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "The daily meal allowance is **45 euros for domestic trips** and **60 euros for international trips**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 8.825e-05,
+    "latency_ms": 311.28510000007736
+   },
+   "large": {
+    "answer": "The daily meal allowance is **45 euros for domestic trips** and **60 euros for international trips**.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00017331000000000003,
+    "latency_ms": 226.69700000005832
+   }
+  },
+  {
+   "id": "holdout_020",
+   "question": "How much more does the company pay towards my own health premium than for dependents?",
+   "unanswerable": false,
+   "heuristic_route": "large",
+   "small": {
+    "answer": "The company pays 30 percent more toward your own health premium than for dependents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 9.945e-05,
+    "latency_ms": 315.63679999999295
+   },
+   "large": {
+    "answer": "The company pays **80 %** of the employee’s health-insurance premium and **50 %** for registered dependents, which is **30 percentage points more** for the employee than for dependents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.00021349999999999999,
+    "latency_ms": 210.5386999996881
+   }
+  },
+  {
+   "id": "holdout_021",
+   "question": "What is the dress code?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 5.235e-05,
+    "latency_ms": 219.858099999783
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": true,
+    "cost": 0.00010758000000000001,
+    "latency_ms": 335.1326000001791
+   }
+  },
+  {
+   "id": "holdout_022",
+   "question": "How much does the canteen lunch cost?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  },
+  {
+   "id": "holdout_023",
+   "question": "Who founded the company?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  },
+  {
+   "id": "holdout_024",
+   "question": "What is the bonus scheme for sales staff?",
+   "unanswerable": true,
+   "heuristic_route": "small",
+   "small": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   },
+   "large": {
+    "answer": "I could not find this in the available documents.",
+    "correct": true,
+    "escalate": false,
+    "cost": 0.0,
+    "latency_ms": 0.0
+   }
+  }
+ ]
+}

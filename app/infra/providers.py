@@ -1,5 +1,6 @@
 """Model access. The rest of the app only knows about tiers, not vendors."""
 
+import os
 import re
 import threading
 import time
@@ -14,11 +15,26 @@ from app.config import settings
 # Worth another try: overload, or a backend that is just restarting.
 RETRY_STATUS = {429, 502, 503, 504}
 RETRY_DELAYS = (0.5, 1.5)
-EMBEDDING_CACHE_SIZE = 2048  # about 8 MB at 1,024 dimensions
+# Seconds. Groq's free tier allows 10 requests a minute, so 6 is a common wait.
+# A longer rate limit is reported, not sat out.
+MAX_RETRY_WAIT = 8
+TYPOGRAPHY = str.maketrans({"\u2010": "-", "\u2011": "-", "\u00a0": " ", "\u202f": " "})
+EMBEDDING_CACHE_SIZE = 2048  # about 3 MB at 384 dimensions
+# Tokens added to the limit of models that think before they answer. Their
+# thinking counts against the limit and would otherwise leave no room.
+REASONING_ALLOWANCE = 768
 
 
 class ProviderError(RuntimeError):
     """A model backend is unreachable or returned something unusable."""
+
+
+class RateLimitedError(ProviderError):
+    """The provider's own limit is used up for longer than we want to wait."""
+
+    def __init__(self, message: str, retry_after: float):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 @dataclass
@@ -33,6 +49,13 @@ class Generation:
     logprobs: tuple[float, ...] = ()
 
 
+def _seconds(value: str | None) -> float:
+    try:
+        return max(0.0, float(value or 0))
+    except ValueError:  # an HTTP date, which none of the supported APIs send
+        return 0.0
+
+
 class ModelProvider:
     def __init__(self):
         self.http = httpx.Client(
@@ -40,6 +63,8 @@ class ModelProvider:
         )
         self._embeddings: OrderedDict[str, array] = OrderedDict()
         self._embeddings_lock = threading.Lock()
+        self._embedder = None
+        self._embedder_lock = threading.Lock()
 
     def _post(self, url: str, body: dict, headers: dict | None = None) -> dict:
         for delay in (*RETRY_DELAYS, None):
@@ -51,7 +76,12 @@ class ModelProvider:
             except httpx.HTTPError as exc:  # timeouts are not worth repeating
                 raise ProviderError(f"{url} failed: {exc!r}") from exc
             else:
-                if delay is None or response.status_code not in RETRY_STATUS:
+                if response.status_code == 429:
+                    wait = _seconds(response.headers.get("retry-after"))
+                    if delay is None or wait > MAX_RETRY_WAIT:
+                        raise RateLimitedError(f"{url} is rate limited", wait or 60)
+                    delay = max(delay, wait)
+                elif delay is None or response.status_code not in RETRY_STATUS:
                     break
             time.sleep(delay)
         try:
@@ -66,26 +96,88 @@ class ModelProvider:
 
     # --- Health ----------------------------------------------------------
     def missing_models(self) -> list[str]:
-        """Ollama models that are configured but not pulled."""
-        needed = {settings.embedding_model}
-        if settings.small_provider == "ollama":
-            needed.add(settings.small_model)
-        if settings.large_provider == "ollama":
-            needed.add(settings.large_model)
+        """Configured models that their provider does not have."""
+        needed = [
+            (settings.small_provider, settings.small_model),
+            (settings.large_provider, settings.large_model),
+            (settings.embedding_provider, settings.embedding_model),
+        ]
+        providers = {provider for provider, _ in needed}
+        available = set()
+        if "groq" in providers:
+            available |= self._groq_models()
+        if "ollama" in providers:
+            available |= self._ollama_models()
+        if "local" in providers:
+            self.local_embedder()
+        return sorted(
+            model
+            for provider, model in needed
+            if provider in ("groq", "ollama")
+            and not {model, f"{model}:latest"} & available
+        )
+
+    def _groq_models(self) -> set[str]:
+        if not settings.groq_api_key:
+            raise ProviderError("GROQ_API_KEY is not set")
+        try:
+            response = self.http.get(
+                f"{settings.groq_base_url}/models",
+                headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+                timeout=5,
+            )
+            if response.status_code == 401:
+                raise ProviderError("Groq rejected GROQ_API_KEY")
+            response.raise_for_status()
+            return {m["id"] for m in response.json()["data"]}
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise ProviderError(f"Groq is unreachable: {exc!r}") from exc
+
+    def _ollama_models(self) -> set[str]:
         try:
             response = self.http.get(f"{settings.ollama_url}/api/tags", timeout=3)
             response.raise_for_status()
-            available = {m["name"] for m in response.json()["models"]}
+            return {m["name"] for m in response.json()["models"]}
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             raise ProviderError(f"Ollama is unreachable: {exc!r}") from exc
-        return sorted(
-            m for m in needed if m not in available and f"{m}:latest" not in available
-        )
 
     # --- Embeddings ------------------------------------------------------
+    def local_embedder(self):
+        """The in-process embedding model, downloaded and loaded on first use."""
+        with self._embedder_lock:
+            if self._embedder is None:
+                # Imported here because Ollama users do not need it.
+                from fastembed import TextEmbedding
+
+                try:
+                    self._embedder = TextEmbedding(
+                        settings.embedding_model,
+                        cache_dir=settings.embedding_cache_dir,
+                        threads=min(4, os.cpu_count() or 1),
+                    )
+                except Exception as exc:
+                    raise ProviderError(
+                        f"could not load {settings.embedding_model}: {exc!r}"
+                    ) from exc
+            return self._embedder
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        if settings.embedding_provider == "local":
+            vectors = [v.tolist() for v in self.local_embedder().embed(texts)]
+        else:
+            vectors = self._ollama_embed(texts)
+        if len(vectors) != len(texts):
+            raise ProviderError("embedding backend returned the wrong number of vectors")
+        if len(vectors[0]) != settings.embedding_dimension:
+            raise ProviderError(
+                f"{settings.embedding_model} produces {len(vectors[0])}-dimensional "
+                f"vectors but EMBEDDING_DIMENSION is {settings.embedding_dimension}"
+            )
+        return vectors
+
+    def _ollama_embed(self, texts: list[str]) -> list[list[float]]:
         data = self._post(
             f"{settings.ollama_url}/api/embed",
             {
@@ -95,15 +187,7 @@ class ModelProvider:
                 "options": {"num_gpu": 0} if settings.embedding_on_cpu else {},
             },
         )
-        vectors = data.get("embeddings") or []
-        if len(vectors) != len(texts):
-            raise ProviderError("embedding backend returned the wrong number of vectors")
-        if len(vectors[0]) != settings.embedding_dimension:
-            raise ProviderError(
-                f"{settings.embedding_model} produces {len(vectors[0])}-dimensional "
-                f"vectors but EMBEDDING_DIMENSION is {settings.embedding_dimension}"
-            )
-        return vectors
+        return data.get("embeddings") or []
 
     def embed_query(self, text: str) -> list[float]:
         """Like embed() for one text, remembering recent ones."""
@@ -131,12 +215,17 @@ class ModelProvider:
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ]
-        call = self._ollama if provider == "ollama" else self._openai
+        call = {"groq": self._groq, "ollama": self._ollama, "openai": self._openai}[
+            provider
+        ]
         answer, input_tokens, output_tokens, truncated, logprobs = call(
             model, messages, max_tokens, tier
         )
         # Some reasoning models leak their scratchpad into the answer.
         answer = re.sub(r"<think>.*?(</think>|$)", "", answer, flags=re.S).strip()
+        # gpt-oss likes typographic hyphens and spaces, which would hide words and
+        # figures from the quality checks.
+        answer = answer.translate(TYPOGRAPHY)
         if not answer:
             raise ProviderError(f"{model} returned an empty answer")
         return Generation(
@@ -177,16 +266,35 @@ class ModelProvider:
             data.get("logprobs"),
         )
 
+    def _groq(self, model, messages, max_tokens, tier):
+        if not settings.groq_api_key:
+            raise ProviderError("GROQ_API_KEY is not set")
+        # Groq rejects requests that mention logprobs.
+        return self._chat(
+            settings.groq_base_url, settings.groq_api_key, model, messages,
+            max_tokens, {"temperature": 0},
+        )
+
     def _openai(self, model, messages, max_tokens, tier):
+        return self._chat(
+            settings.openai_base_url, settings.openai_api_key, model, messages,
+            max_tokens, {"logprobs": settings.openai_logprobs},
+        )
+
+    def _chat(self, base_url, api_key, model, messages, max_tokens, extra):
+        """Call an API that is compatible with OpenAI's chat completions."""
+        if "gpt-oss" in model:
+            max_tokens += REASONING_ALLOWANCE
+            extra = {**extra, "reasoning_effort": settings.reasoning_effort}
         data = self._post(
-            f"{settings.openai_base_url.rstrip('/')}/chat/completions",
+            f"{base_url.rstrip('/')}/chat/completions",
             {
                 "model": model,
                 "messages": messages,
                 "max_completion_tokens": max_tokens,
-                "logprobs": settings.openai_logprobs,
+                **extra,
             },
-            {"Authorization": f"Bearer {settings.openai_api_key}"},
+            {"Authorization": f"Bearer {api_key}"},
         )
         try:
             choice = data["choices"][0]

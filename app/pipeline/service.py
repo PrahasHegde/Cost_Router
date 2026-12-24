@@ -160,7 +160,7 @@ def _generate(
     cost = sum(_cost(attempt) for attempt in attempts)
     baseline = estimate_cost("large", result.input_tokens, result.output_tokens)
     sources = [
-        {"document": d["document"], "chunk_id": d["chunk_id"], "score": d["score"]}
+        {key: d[key] for key in ("document", "chunk_id", "score", "text")}
         for d in documents
     ]
 
@@ -226,9 +226,9 @@ def should_escalate(result: Generation, grounded: float, top_score: float) -> bo
     """Is the small model's answer likely wrong and worth a second attempt?"""
     if result.truncated:
         return True
-    chance = get_verifier().score(result, grounded, top_score)
-    if chance is None:
+    if not result.logprobs:  # the verifier cannot work without them
         return not acceptable(result, grounded)
+    chance = get_verifier().score(result, grounded, top_score)
     return chance >= settings.escalation_threshold
 
 
