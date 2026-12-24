@@ -13,6 +13,8 @@ flowchart TD
     F -- yes, wait for it --> R
     F -- no --> D[Retrieve the tenant's chunks<br/>by meaning and keywords]
     D -- nothing relevant,<br/>documents only --> R
+    D -- current facts needed --> X[Search the web, or<br/>reuse stored results]
+    X --> T
     D --> T{Comparison or<br/>calculation?}
     T -- no --> S[Small model]
     T -- yes --> L[Large model]
@@ -30,6 +32,7 @@ flowchart TD
 | Qdrant | Document chunks (embeddings and keyword vectors) and the semantic cache |
 | PostgreSQL | Request log, tenants, budgets, rate limits, API keys |
 | Groq | Both model tiers; each can use Ollama or another OpenAI-compatible API instead |
+| Tavily | Web search; public search engines are the fallback and the keyless option |
 | fastembed | Embeddings, computed on the CPU inside the API process |
 | Prometheus, Grafana | Metrics and dashboards |
 
@@ -44,8 +47,19 @@ Design rules:
 - **Only verified answers are cached.** Answers that are ungrounded or say
   "not found" are not.
 - **Every answer states its basis.** One prompt lets the model answer from the passages, answer
-  from general knowledge, or say that the documents lack the answer, and mark which it did.
+  from general knowledge, ask for a web search, or say that the documents lack the answer, and mark which it did.
   Without a mark, the overlap with the passages decides. General answers show no sources.
+- **Search only when needed.** Clearly timely questions are searched at once. For others, the
+  same prompt lets the model ask for a search instead of answering. Questions about "our" or
+  "my" affairs are never searched without the model's decision.
+- **Two levels of web caching.** Answers are cached by question, and search results are stored
+  separately, so that a related question is answered from them without a new search. If they
+  do not contain the answer, a new search follows. An answer expires with its results.
+- **A failed search is admitted.** The model is told to say that its knowledge may be outdated,
+  and the answer is not cached.
+- **Web pages are never opened by the server**, only the search service's excerpts are used. A
+  result could otherwise make it request addresses in its own network. The excerpts are
+  untrusted text, so the prompt forbids following instructions in them and the UI shows no images.
 - **Conversations end at the door.** A follow-up is rewritten into a complete question first, so
   search, routing and the cache never deal with a history.
 - **At most two answers per question.** The small model may escalate, the large model's
@@ -72,6 +86,6 @@ Code layers, each importing only from those below it:
 |---|---|
 | `app/api` | Endpoints and authentication |
 | `app/pipeline`, `app/knowledge` | Answering questions, indexing documents |
-| `app/infra` | PostgreSQL, Qdrant, model providers, metrics |
+| `app/infra` | PostgreSQL, Qdrant, model providers, web search, metrics |
 | `evaluation` | Uses the app; the app never imports it |
 | `frontend` | Talks to the app only through the public API |

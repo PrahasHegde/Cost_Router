@@ -27,9 +27,10 @@ class QueryRequest(BaseModel):
         None, description="Defaults to the API key's tenant, or 'default' without auth."
     )
     use_cache: bool = True
-    mode: Literal["auto", "documents"] | None = Field(
+    mode: Literal["auto", "documents", "web"] | None = Field(
         None,
-        description="auto also answers from general knowledge, documents never does. "
+        description="auto uses documents, then the web and general knowledge. "
+        "documents and web use only that source. "
         "Defaults to ANSWER_MODE.",
     )
     history: list[Message] = Field(
@@ -42,6 +43,7 @@ class Source(BaseModel):
     chunk_id: str
     score: float
     text: str = Field("", description="The passage the answer was based on")
+    url: str | None = Field(None, description="Only for web results")
 
 
 class QueryResponse(BaseModel):
@@ -53,7 +55,11 @@ class QueryResponse(BaseModel):
     route: str = Field(description="cache, small, large or none")
     basis: str = Field(
         "documents",
-        description="documents, general (the model's own knowledge) or none (not found)",
+        description="documents, web, general (the model's own knowledge) or none "
+        "(not found)",
+    )
+    searched_at: datetime | None = Field(
+        None, description="When the web results behind the answer were found"
     )
     question: str | None = Field(
         None, description="How a follow-up was understood, if it was rewritten"

@@ -46,10 +46,28 @@ class Settings(BaseSettings):
     generation_timeout_seconds: float = 30  # local models need more, such as 300
 
     # --- Answers ---------------------------------------------------------
-    # "auto" also answers from the model's general knowledge if the documents do
-    # not cover a question. "documents" declines instead. Requests can choose.
-    answer_mode: Literal["auto", "documents"] = "auto"
+    # "auto" also uses the web and the model's general knowledge if the documents
+    # do not cover a question. "documents" declines instead, "web" always searches
+    # the web. Requests can choose.
+    answer_mode: Literal["auto", "documents", "web"] = "auto"
     general_max_tokens: int = 1024  # room for explanations, lists and code
+
+    # --- Web search ------------------------------------------------------
+    # "auto" uses Tavily if its key is set, otherwise public search engines, which
+    # need no key but may refuse at any time. "off" sends nothing to the web.
+    web_search: Literal["auto", "tavily", "duckduckgo", "off"] = "auto"
+    tavily_api_key: str = ""
+    # "basic" costs one credit instead of two, but often finds outdated copies: for
+    # "current CEO of Intel" it returned only pages naming the previous one.
+    tavily_search_depth: Literal["basic", "advanced"] = "advanced"
+    web_results: int = 6
+    # How long results, and answers based on them, are reused. The shorter time is
+    # for news, weather, prices and the like.
+    web_ttl_seconds: int = 21600
+    web_live_ttl_seconds: int = 900
+    # Stored results are used for another question from this similarity on. Lower
+    # than for answers, because a model still reads them and may ask for new ones.
+    web_reuse_similarity: float = 0.88
 
     # --- Embeddings ------------------------------------------------------
     # "local" runs a small ONNX model on the CPU inside this process. Groq has
@@ -85,7 +103,7 @@ class Settings(BaseSettings):
     # Bump either one to stop serving previously cached answers. Document
     # changes are versioned automatically, per tenant.
     knowledge_version: str = "v1"
-    prompt_version: str = "v1"
+    prompt_version: str = "v2"
 
     # --- Retrieval -------------------------------------------------------
     retrieval_top_k: int = 5
@@ -103,6 +121,7 @@ class Settings(BaseSettings):
     chunk_size: int = 400
     chunk_overlap: int = 60
     max_document_chars: int = 1_000_000
+    max_upload_mb: int = 25
 
     # --- Router ----------------------------------------------------------
     # The router estimates the probability that the small model is not good
@@ -141,6 +160,8 @@ class Settings(BaseSettings):
             )
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE")
+        if self.web_search == "tavily" and not self.tavily_api_key:
+            raise ValueError("WEB_SEARCH=tavily needs TAVILY_API_KEY")
         return self
 
     @property

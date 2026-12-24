@@ -26,6 +26,7 @@ class CacheHit:
     output_tokens: int
     sources: list[dict] = field(default_factory=list)
     basis: str = "documents"
+    searched_at: float | None = None
 
 
 def cache_version(knowledge_revision: int, mode: str) -> str:
@@ -68,6 +69,7 @@ def lookup(
             output_tokens=payload["output_tokens"],
             sources=payload["sources"],
             basis=payload["basis"],
+            searched_at=payload.get("searched_at"),
         )
         if settings.cache_judge == "off" or _plain(query) == _plain(payload["query"]):
             return hit, None
@@ -116,6 +118,8 @@ def store(
     output_tokens: int,
     sources: list[dict],
     basis: str = "documents",
+    searched_at: float | None = None,
+    expires_at: float | None = None,
 ) -> str | None:
     if not settings.cache_enabled:
         return None
@@ -132,6 +136,8 @@ def store(
             "output_tokens": output_tokens,
             "sources": sources,
             "basis": basis,
-            "expires_at": time.time() + settings.cache_ttl_seconds,
+            "searched_at": searched_at,
+            # An answer from the web never outlives the results it is based on.
+            "expires_at": expires_at or time.time() + settings.cache_ttl_seconds,
         },
     )

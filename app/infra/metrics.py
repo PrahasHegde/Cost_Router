@@ -34,6 +34,9 @@ REQUEST_LATENCY = Histogram(
     ["route"],
     buckets=[0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 80, 160],
 )
+WEB_SEARCHES = Counter(
+    "rag_web_searches_total", "Web results needed, by where they came from", ["result"]
+)
 ROUTER_SCORE = Histogram(
     "rag_router_score",
     "Estimated probability that the small model is not good enough",

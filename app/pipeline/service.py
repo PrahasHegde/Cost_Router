@@ -1,19 +1,28 @@
-"""The query pipeline: cache -> retrieve -> route -> generate -> verify -> store."""
+"""The query pipeline: cache -> documents or web -> route -> generate -> verify -> store."""
 
 import logging
 import re
 import threading
 import time
 from concurrent.futures import Future
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.config import settings
 from app.infra import db, metrics
 from app.infra.providers import Generation, ProviderError, provider
-from app.pipeline import cache
+from app.infra.web import WebSearchError
+from app.infra.web import enabled as web_enabled
+from app.pipeline import cache, web
 from app.pipeline.conversation import standalone
 from app.pipeline.cost import estimate_cost
-from app.pipeline.generator import build_context, generate, generate_with_fallback
+from app.pipeline.generator import (
+    NO_WEB_ANSWER,
+    build_context,
+    generate,
+    generate_with_fallback,
+    web_support,
+)
 from app.pipeline.quality import groundedness, is_abstention
 from app.pipeline.retriever import retrieve
 from app.pipeline.router import RouteDecision, router
@@ -105,6 +114,7 @@ def _answer(
                 estimated_cost=0.0,
                 cost_saved=estimate_cost("large", hit.input_tokens, hit.output_tokens),
                 basis=hit.basis,
+                searched_at=_datetime(hit.searched_at),
                 sources=hit.sources,
             )
         metrics.CACHE_MISSES.inc()
@@ -159,8 +169,8 @@ def _generate(
     mode: str,
 ) -> dict:
     """Everything after a cache miss. Returns the fields of a QueryResponse."""
-    # 3. Retrieval. Without relevant passages only general knowledge is left.
-    documents = retrieve(query, tenant_id)
+    # 3. Retrieval
+    documents = [] if mode == "web" else retrieve(query, tenant_id)
     if not documents and mode == "documents":
         return {
             "answer": NO_ANSWER,
@@ -172,18 +182,53 @@ def _generate(
             "cost_saved": 0,
         }
 
-    # 4. Routing
+    # 4. and 5. Route, generate, verify and escalate, from the documents or the web
     exhausted = _budget_exhausted(tenant_id, budget)
-    decision = router.decide(router.features(query, documents), exhausted)
-    metrics.ROUTER_SCORE.observe(decision.score)
+    if mode == "web" and not web_enabled():
+        raise WebSearchError("web search is switched off")
+    may_search = mode == "auto" and web_enabled()
+    found = None  # web results
+    missing = False  # the web was needed but not available
+    paid: list[Generation] = []  # generations that did not become the answer
 
-    # 5. Generation, verified and escalated if the small answer looks bad
-    attempts, grounded, reason = _run_models(
-        query, documents, decision, exhausted, mode
-    )
+    def run(passages: list[dict], prompt: str):
+        decision = router.decide(router.features(query, passages), exhausted)
+        metrics.ROUTER_SCORE.observe(decision.score)
+        return decision, *_run_models(query, passages, decision, exhausted, prompt)
+
+    looking_for = None
+    if mode == "web" or (may_search and not documents and web.search_at_once(query)):
+        looking_for = query
+    else:
+        decision, attempts, grounded, reason = run(
+            documents, "auto_search" if may_search else mode
+        )
+        if attempts[-1].basis == "search":
+            looking_for = attempts[-1].answer
+            paid += attempts
+    if looking_for:
+        try:
+            found = web.find(looking_for, tenant_id, use_stored=use_cache)
+            decision, attempts, grounded, reason = run(found.passages, "web")
+            if found.reused and is_abstention(attempts[-1].answer):
+                # The stored results are about something slightly different.
+                newer = web.find(looking_for, tenant_id, use_stored=False)
+                paid += attempts
+                found = newer
+                decision, attempts, grounded, reason = run(found.passages, "web")
+            reason += ";stored_web_results" if found.reused else ";web_search"
+        except WebSearchError as exc:
+            if mode == "web":
+                raise
+            if not found:  # answer without the web, and say so
+                log.warning("answering without the web: %s", exc)
+                missing = True
+                decision, attempts, grounded, reason = run(documents, "auto")
+            reason += ";web_unavailable" if missing else ";stored_web_results"
     result = attempts[-1]
     general = result.basis == "general"
     escalated = len(attempts) > 1
+    attempts = paid + attempts
 
     # 6. Economics: every attempt is paid for, the baseline is large-only
     for attempt in attempts:
@@ -191,18 +236,19 @@ def _generate(
     cost = sum(_cost(attempt) for attempt in attempts)
     baseline = estimate_cost("large", result.input_tokens, result.output_tokens)
     sources = [
-        {key: d[key] for key in ("document", "chunk_id", "score", "text")}
-        for d in ([] if general else documents)
+        {key: d.get(key) for key in ("document", "chunk_id", "score", "text", "url")}
+        for d in ([] if general else found.passages if found else documents)
     ]
 
     # 7. Only good answers may be reused
     entry_id = None
-    volatile = general and VOLATILE.search(query)
+    volatile = missing or (general and VOLATILE.search(query))
     if use_cache and acceptable(result, grounded) and not volatile:
         try:
             entry_id = cache.store(
                 query, vector, tenant_id, version, result.answer, result.model,
                 result.input_tokens, result.output_tokens, sources, result.basis,
+                found and found.searched_at, found and found.expires_at,
             )
         except Exception:
             log.exception("could not write to the semantic cache")
@@ -212,7 +258,12 @@ def _generate(
         "cache_hit": False,
         "cache_entry_id": entry_id,
         "route": result.tier,
-        "basis": "none" if result.answer.startswith(NO_ANSWER[:-1]) else result.basis,
+        "basis": (
+            "none"
+            if result.answer.startswith((NO_ANSWER[:-1], NO_WEB_ANSWER[:-1]))
+            else result.basis
+        ),
+        "searched_at": _datetime(found and found.searched_at),
         "model": result.model,
         "router_reason": reason,
         "router_score": decision.score,
@@ -238,8 +289,10 @@ def _run_models(
     reason = decision.reason
 
     def support(result: Generation) -> float | None:
-        if result.basis == "general":  # there is nothing to compare it with
+        if result.basis in ("general", "search"):  # nothing to compare it with
             return None
+        if result.basis == "web":
+            return web_support(result.answer, documents, query)
         return groundedness(result.answer, context, query)
 
     result = generate_with_fallback(
@@ -289,6 +342,10 @@ def acceptable(result: Generation, grounded: float | None) -> bool:
     )
 
 
+def _datetime(timestamp: float | None) -> datetime | None:
+    return datetime.fromtimestamp(timestamp, UTC) if timestamp else None
+
+
 def _budget_exhausted(tenant_id: str, budget: float) -> bool:
     return budget > 0 and db.spent_today(tenant_id) >= budget
 
@@ -322,7 +379,7 @@ def _record(
             "latency_ms": round(response.latency_ms, 1),
         },
     )
-    row = response.model_dump(exclude={"answer", "sources", "question"})
+    row = response.model_dump(exclude={"answer", "sources", "question", "searched_at"})
     try:
         db.record_request(
             {

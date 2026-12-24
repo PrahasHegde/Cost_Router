@@ -5,7 +5,7 @@ import math
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from qdrant_client.http.exceptions import ApiException
@@ -16,6 +16,7 @@ from app.config import settings
 from app.infra.logs import configure_logging
 from app.infra.providers import ProviderError, RateLimitedError, provider
 from app.infra.startup import prepare_storage
+from app.infra.web import WebSearchError
 from app.pipeline.verifier import get_verifier
 
 log = logging.getLogger(__name__)
@@ -44,6 +45,16 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title=settings.app_name, version="4.0.0", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    """Refuse large uploads before they are received and written to disk."""
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > settings.max_upload_mb * 1_000_000:
+        detail = f"Files can have at most {settings.max_upload_mb} MB"
+        return JSONResponse({"detail": detail}, 413)
+    return await call_next(request)
+
+
 @app.exception_handler(RateLimitedError)
 def provider_rate_limited(_, exc: RateLimitedError):
     log.warning("%s for another %.0f s", exc, exc.retry_after)
@@ -54,6 +65,13 @@ def provider_rate_limited(_, exc: RateLimitedError):
         503,
         headers={"Retry-After": str(math.ceil(exc.retry_after))},
     )
+
+
+@app.exception_handler(WebSearchError)
+def web_search_error(_, exc: WebSearchError):
+    log.warning("%s", exc)
+    detail = "The web search failed or found nothing. Try again in a moment."
+    return JSONResponse({"detail": detail}, 503)
 
 
 @app.exception_handler(ProviderError)

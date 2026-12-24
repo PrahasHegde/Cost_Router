@@ -8,8 +8,8 @@ from app.infra.db import bump_knowledge_revision, document_lock
 from app.infra.providers import provider
 from app.infra.vector_store import vector_store
 from app.knowledge.chunking import chunk_text
+from app.knowledge.extract import SUPPORTED, UnreadableDocument, extract_text
 
-SUPPORTED = {".txt", ".md"}
 EMBED_BATCH = 32
 INDEX_VERSION = 2  # raise it when chunking or app/infra/keywords.py changes
 
@@ -82,9 +82,12 @@ def ingest_directory(directory: str, tenant_id: str) -> list[dict]:
         if path.suffix.lower() not in SUPPORTED:
             continue
         name = path.relative_to(root).as_posix()
-        text = path.read_text(encoding="utf-8")
-        if not text.strip():
-            results.append({"document": name, "chunks": 0, "status": "empty"})
+        try:
+            text = extract_text(name, path.read_bytes())
+        except UnreadableDocument as exc:  # one bad file must not stop the others
+            results.append(
+                {"document": name, "chunks": 0, "status": "skipped", "reason": str(exc)}
+            )
             continue
         results.append(index_document(tenant_id, name, text))
     return results

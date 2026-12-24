@@ -26,6 +26,8 @@ os.environ.update(
     RETRIEVAL_MIN_SCORE="0.2",
     QUERY_INSTRUCTION="",
     ANSWER_MODE="documents",
+    WEB_SEARCH="off",
+    TAVILY_API_KEY="",
     RATE_LIMIT_PER_MINUTE="0",
 )
 

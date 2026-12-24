@@ -1,4 +1,4 @@
-"""Index a directory of .txt and .md files.
+"""Index a directory of PDF, Word (.docx), .txt and .md files.
 
     python scripts/ingest.py [directory] [--tenant default]
 
@@ -22,4 +22,6 @@ if __name__ == "__main__":
     vector_store.ensure_all()
     for result in ingest_directory(args.directory, args.tenant):
         print(f"{result['status']:>9}  {result['chunks']:>4} chunks  {result['document']}")
+        if "reason" in result:
+            print(f"{'':>9}  {result['reason']}")
     vector_store.client.close()

@@ -9,3 +9,7 @@ sqlalchemy>=2.0
 psycopg[binary]>=3.2
 prometheus-client>=0.21
 fastembed>=0.7
+pypdf[crypto]>=6
+python-docx>=1.1
+python-multipart>=0.0.20
+ddgs>=9.16,<10

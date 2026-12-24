@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.config import settings
-from app.infra import db
+from app.infra import db, web
 from app.infra.providers import ProviderError, provider
 from app.infra.startup import prepare_storage
 from app.infra.vector_store import vector_store
@@ -57,6 +57,7 @@ def info():
         "name": settings.app_name,
         "auth_required": settings.auth_enabled,
         "answer_mode": settings.answer_mode,
+        "web_search": web.enabled(),
         "models": {
             "small": {"name": settings.small_model, "provider": settings.small_provider},
             "large": {"name": settings.large_model, "provider": settings.large_provider},

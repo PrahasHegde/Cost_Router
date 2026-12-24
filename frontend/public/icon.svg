@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#14181f"/><path d="M6 16h7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M13 16c5 0 4-7 10-7h3" fill="none" stroke="#f47230" stroke-width="2.6" stroke-linecap="round"/><path d="M13 16c5 0 4 7 10 7h3" fill="none" stroke="#00b894" stroke-width="2.6" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    rect { fill: #14181f } path { stroke: #fff }
+    @media (prefers-color-scheme: dark) { rect { fill: #eceef2 } path { stroke: #14171c } }
+  </style>
+  <rect width="32" height="32" rx="8"/>
+  <path d="M6.500 16h6c5 0 4-6.500 9.500-6.500h3.500M12.500 16c5 0 4 6.500 9.500 6.500h3.500" fill="none" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

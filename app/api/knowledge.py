@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import PurePosixPath
+
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
 from app.api.dependencies import Principal, authenticate, check_rate_limit
 from app.config import settings
 from app.infra.vector_store import vector_store
 from app.knowledge import ingest
+from app.knowledge.extract import DocumentTooLarge, UnreadableDocument, extract_text
 from app.schemas import DocumentRequest, TenantId
 
 router = APIRouter(tags=["knowledge"])
@@ -32,6 +35,27 @@ def put_document(
     try:
         return ingest.index_document(tenant_id, request.name, request.text)
     except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/v1/documents/upload")
+def upload_document(
+    file: UploadFile,
+    tenant_id: TenantId | None = Form(None),
+    principal: Principal = Depends(authenticate),
+):
+    """Create or replace a document from a PDF, Word (.docx), .txt or .md file."""
+    tenant = principal.resolve(tenant_id)
+    check_rate_limit(tenant)
+    name = PurePosixPath((file.filename or "").replace("\\", "/")).name.strip()
+    if not 0 < len(name) <= 200:
+        raise HTTPException(422, "The file needs a name of at most 200 characters")
+    try:
+        text = extract_text(name, file.file.read())
+        return ingest.index_document(tenant, name, text)
+    except DocumentTooLarge as exc:
+        raise HTTPException(413, str(exc)) from exc
+    except UnreadableDocument as exc:
         raise HTTPException(422, str(exc)) from exc
 
 

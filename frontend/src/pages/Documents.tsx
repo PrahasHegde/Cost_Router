@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DocumentInfo } from "../api";
 import { Confirm, Icon, IconButton, PageHeader, toast } from "../components";
 
+const TYPES: Record<string, string> = { pdf: "PDF", docx: "Word", md: "Markdown", txt: "Text" };
+const ACCEPT = Object.keys(TYPES).map((type) => `.${type}`).join(",");
+const extension = (name: string) => name.split(".").pop()!.toLowerCase();
+
 export function Documents() {
   const [documents, setDocuments] = useState<DocumentInfo[] | null>(null);
   const [error, setError] = useState("");
@@ -24,13 +28,9 @@ export function Documents() {
   async function upload(files: File[]) {
     let done = 0;
     for (const [index, file] of files.entries()) {
-      if (!/\.(txt|md)$/i.test(file.name)) {
-        toast(`${file.name}: only .txt and .md files are supported`, true);
-        continue;
-      }
-      setProgress(`Indexing ${file.name} (${index + 1} of ${files.length})`);
+      setProgress(`Reading ${file.name} (${index + 1} of ${files.length})`);
       try {
-        await api.addDocument(file.name, await file.text());
+        await api.addDocument(file);
         done++;
       } catch (e) {
         toast(`${file.name}: ${(e as Error).message}`, true);
@@ -68,7 +68,7 @@ export function Documents() {
       <input
         ref={picker}
         type="file"
-        accept=".txt,.md"
+        accept={ACCEPT}
         multiple
         hidden
         onChange={(event) => {
@@ -99,7 +99,7 @@ export function Documents() {
       >
         <Icon name="upload" />
         <strong>{progress || "Drop files here"}</strong>
-        <span>Text and Markdown. A file with the same name replaces the old version.</span>
+        <span>PDF, Word (.docx), text and Markdown. A file with the same name replaces the old version.</span>
       </div>
       {documents && documents.length > 0 && (
         <section className="card table-card">
@@ -130,7 +130,7 @@ export function Documents() {
                       <Icon name="documents" /> {d.document}
                     </span>
                   </td>
-                  <td className="muted">{/\.md$/i.test(d.document) ? "Markdown" : "Text"}</td>
+                  <td className="muted">{TYPES[extension(d.document)] ?? "Text"}</td>
                   <td className="num">{d.chunks}</td>
                   <td className="num">
                     <IconButton icon="trash" label={`Delete ${d.document}`} onClick={() => setDeleting(d.document)} />

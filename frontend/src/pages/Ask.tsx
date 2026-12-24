@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Answer, api, type Info, type Mode } from "../api";
 import { type Chat, type Chats, type Exchange, isPending, newId } from "../chats";
 import { BasisTag, Icon, IconButton, toast, useCopy } from "../components";
-import { duration, ROUTES } from "../format";
+import { ago, duration, ROUTES, site } from "../format";
 import { Inspector } from "./Inspector";
 import { Markdown } from "./Markdown";
 
@@ -12,6 +12,11 @@ const FROM_DOCUMENTS = [
   "Can I fly business class on a 6 hour flight?",
   "Compare sick leave and vacation rules",
 ];
+const WEB = [
+  "What are today's top technology news?",
+  "What is the latest stable version of Python?",
+  "What is the weather in Lisbon today?",
+];
 const GENERAL = [
   "Why is the sky blue?",
   "Draft a polite email to move a meeting to Friday",
@@ -19,8 +24,9 @@ const GENERAL = [
 ];
 
 const MODES: Record<Mode, { name: string; hint: string }> = {
-  auto: { name: "Everything", hint: "Your documents first, then general knowledge" },
-  documents: { name: "Documents only", hint: "Declines what your documents do not answer" },
+  auto: { name: "Everything", hint: "Documents first, then the web or general knowledge" },
+  documents: { name: "Documents", hint: "Declines what your documents do not answer" },
+  web: { name: "Web", hint: "Always searches the web and cites it" },
 };
 
 export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: Info | null }) {
@@ -30,7 +36,10 @@ export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: In
   const end = useRef<HTMLDivElement>(null);
   const exchanges = chat?.exchanges ?? [];
   const busy = exchanges.some(isPending);
-  const activeMode = mode ?? info?.answer_mode ?? "auto";
+  const webSearch = info?.web_search ?? true;
+  const modes = (Object.keys(MODES) as Mode[]).filter((name) => webSearch || name !== "web");
+  const chosen = mode ?? info?.answer_mode ?? "auto";
+  const activeMode = modes.includes(chosen) ? chosen : "auto";
   const inspectedAnswer = exchanges.find((e) => e.id === inspected)?.answer;
 
   useEffect(() => {
@@ -56,6 +65,7 @@ export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: In
     <Composer
       busy={busy}
       mode={activeMode}
+      modes={modes}
       onMode={(next) => {
         setMode(next);
         localStorage.setItem("mode", next);
@@ -70,8 +80,8 @@ export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: In
       <div className="welcome">
         <h1>What would you like to know?</h1>
         <p>
-          Ask about your documents or anything else. Simple questions go to a small, cheap model, difficult ones to a
-          large one.
+          Ask about your documents, current events or anything else. Simple questions go to a small, cheap model,
+          difficult ones to a large one.
         </p>
         {composer}
         <div className="suggestions">
@@ -91,6 +101,18 @@ export function Ask({ chat, chats, info }: { chat?: Chat; chats: Chats; info: In
               </a>
             )}
           </section>
+          {webSearch && (
+            <section>
+              <h2>
+                <Icon name="web" /> From the web
+              </h2>
+              {WEB.map((q) => (
+                <button key={q} onClick={() => ask(q)}>
+                  {q}
+                </button>
+              ))}
+            </section>
+          )}
           <section>
             <h2>
               <Icon name="general" /> General knowledge
@@ -170,6 +192,7 @@ function Waiting() {
 function Composer(props: {
   busy: boolean;
   mode: Mode;
+  modes: Mode[];
   onMode: (mode: Mode) => void;
   onAsk: (question: string) => void;
   onStop: () => void;
@@ -212,7 +235,7 @@ function Composer(props: {
       />
       <div className="composer-row">
         <div className="segmented" role="radiogroup" aria-label="Answer from">
-          {(Object.keys(MODES) as Mode[]).map((name) => (
+          {props.modes.map((name) => (
             <label key={name} title={MODES[name].hint}>
               <input type="radio" name="mode" checked={props.mode === name} onChange={() => props.onMode(name)} />
               {MODES[name].name}
@@ -234,6 +257,44 @@ function Composer(props: {
   );
 }
 
+/** "[2]" becomes a link to the second result. */
+function linkCitations({ answer, sources }: Answer): string {
+  return answer.replace(/\[(\d{1,2})\](?!\()/g, (all, number) => {
+    const url = sources[number - 1]?.url;
+    return url ? `[\\[${number}\\]](<${encodeURI(decodeURISafe(url))}>)` : all;
+  });
+}
+
+/** Undo escapes before encodeURI, which would escape them twice. */
+function decodeURISafe(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
+/** The results the answer cites, or the first ones if it cites none. */
+function WebSources({ answer }: { answer: Answer }) {
+  const cited = new Set([...answer.answer.matchAll(/\[(\d{1,2})\]/g)].map((match) => Number(match[1])));
+  const numbered = answer.sources.map((source, index) => ({ ...source, number: index + 1 }));
+  const shown = cited.size ? numbered.filter((s) => cited.has(s.number)) : numbered.slice(0, 3);
+  return (
+    <ul className="web-sources" aria-label="Sources">
+      {shown.map((source) => (
+        <li key={source.number}>
+          <a href={source.url ?? undefined} target="_blank" rel="noopener noreferrer nofollow" title={source.document}>
+            <small>
+              {source.number} · {site(source.url ?? "")}
+            </small>
+            <span className="ellipsis">{source.document}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AnswerView(props: {
   exchange: Exchange;
   answer: Answer;
@@ -244,7 +305,9 @@ function AnswerView(props: {
 }) {
   const { exchange, answer } = props;
   const [copied, copy] = useCopy();
-  const documents = [...new Set(answer.sources.map((s) => s.document))];
+  const fromWeb = answer.basis === "web";
+  const documents = fromWeb ? [] : [...new Set(answer.sources.map((s) => s.document))];
+  const text = fromWeb ? linkCitations(answer) : answer.answer;
 
   const rate = async (correct: boolean) => {
     try {
@@ -267,9 +330,11 @@ function AnswerView(props: {
               {documents.length > 1 && ` and ${documents.length - 1} more`}
             </button>
           )}
+        {fromWeb && answer.searched_at && <span className="muted searched">Searched {ago(answer.searched_at)}</span>}
       </div>
       {answer.question && <p className="understood">Understood as: {answer.question}</p>}
-      <Markdown text={answer.answer} />
+      <Markdown text={text} />
+      {fromWeb && <WebSources answer={answer} />}
       <div className="answer-foot">
         <IconButton icon={copied ? "check" : "copy"} label="Copy answer" onClick={() => copy(answer.answer)} />
         <IconButton icon="up" label="Good answer" pressed={exchange.rated === "up"} onClick={() => rate(true)} />

@@ -11,6 +11,8 @@ services:
       QDRANT_URL: http://qdrant:6333
       POSTGRES_URL: postgresql://rag:${POSTGRES_PASSWORD:-rag}@postgres:5432/rag
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      WEB_SEARCH: ${WEB_SEARCH:-auto}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       SMALL_PROVIDER: ${SMALL_PROVIDER:-groq}
       LARGE_PROVIDER: ${LARGE_PROVIDER:-groq}
       SMALL_MODEL: ${SMALL_MODEL:-openai/gpt-oss-20b}

@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Connection, type Info, loadConnection, saveConnection } from "./api";
 import { type Chat, type Chats, useChats } from "./chats";
-import { Confirm, Dialog, Icon, IconButton, toast, Toaster } from "./components";
+import { Confirm, Dialog, Icon, IconButton, Logo, toast, Toaster } from "./components";
 import { shortModel } from "./format";
 import { Analytics } from "./pages/Analytics";
 import { Ask } from "./pages/Ask";
@@ -183,7 +183,7 @@ function Sidebar(props: {
   return (
     <aside className="sidebar">
       <a className="brand" href="#/">
-        <img src="/icon.svg" alt="" width="28" height="28" />
+        <Logo />
         RAG Cost Router
       </a>
       <a className="new-chat" href="#/">

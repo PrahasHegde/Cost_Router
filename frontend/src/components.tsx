@@ -7,7 +7,8 @@ const ICONS = {
   documents: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   analytics: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
-  general: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  general: "M9.500 17h5M10 20.500h4M12 3.500a6 6 0 0 0-3.500 10.900c.700.600 1 1.300 1 2.600h5c0-1.300.300-2 1-2.600A6 6 0 0 0 12 3.500Z",
+  web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
   send: "M12 19V5M6 11l6-6 6 6",
   stop: "M7.500 7.500h9v9h-9z",
   up: "M7 11v9H4v-9zM7 11l4-8c1.700 0 2.600 1.200 2.300 2.800L12.600 9H19a2 2 0 0 1 2 2.400l-1.300 7A2 2 0 0 1 17.700 20H7",
@@ -31,6 +32,16 @@ export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+/** Same drawing as public/icon.svg, in the colours of the chosen theme. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" />
+      <path d="M6.5 16h6c5 0 4-6.5 9.5-6.5h3.5M12.5 16c5 0 4 6.5 9.5 6.5h3.5" />
     </svg>
   );
 }
@@ -66,7 +77,7 @@ export function RouteTag({ route }: { route: Route }) {
 }
 
 export function BasisTag({ basis }: { basis: Basis }) {
-  const icon = { documents: "documents", general: "general", none: "search" } as const;
+  const icon = { documents: "documents", web: "web", general: "general", none: "search" } as const;
   return (
     <span className="basis" data-basis={basis}>
       <Icon name={icon[basis]} />

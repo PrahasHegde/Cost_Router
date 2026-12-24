@@ -122,4 +122,6 @@ def test_statistics_tell_where_answers_came_from(indexed, models):
 
 
 def test_prompt_can_be_formatted():
-    assert "Today is Friday" in AUTO_PROMPT.format(name="App", date="Friday")
+    assert "Today is Friday" in AUTO_PROMPT.format(
+        name="App", date="Friday", web=""
+    )

@@ -1,13 +1,15 @@
 export type Route = "cache" | "small" | "large" | "none";
-/** Where an answer comes from: the documents, the model's own knowledge, or nowhere. */
-export type Basis = "documents" | "general" | "none";
-export type Mode = "auto" | "documents";
+/** Where an answer comes from: the documents, the web, the model's own knowledge, or nowhere. */
+export type Basis = "documents" | "web" | "general" | "none";
+export type Mode = "auto" | "documents" | "web";
 
 export interface Source {
   document: string;
   chunk_id: string;
   score: number;
   text: string;
+  /** Only for web results. */
+  url?: string | null;
 }
 
 export interface Answer {
@@ -28,6 +30,8 @@ export interface Answer {
   input_tokens: number;
   output_tokens: number;
   sources: Source[];
+  /** When the web results behind the answer were found. */
+  searched_at?: string | null;
 }
 
 export interface Message {
@@ -44,6 +48,7 @@ export interface Info {
   name: string;
   auth_required: boolean;
   answer_mode: Mode;
+  web_search: boolean;
   models: { small: Model; large: Model; embedding: Model };
 }
 
@@ -115,14 +120,19 @@ interface Options {
   body?: Record<string, unknown>;
   params?: Record<string, string>;
   signal?: AbortSignal;
+  file?: File;
 }
 
-async function request<T>(path: string, { method = "GET", body, params, signal }: Options = {}): Promise<T> {
+async function request<T>(path: string, { method = "GET", body, params, signal, file }: Options = {}): Promise<T> {
   const { tenant, apiKey } = loadConnection();
   const query = new URLSearchParams(params);
   if (tenant && body) body = { ...body, tenant_id: tenant };
   else if (tenant) query.set("tenant_id", tenant);
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const form = file && new FormData();
+  form?.set("file", file!);
+  if (tenant) form?.set("tenant_id", tenant);
+  // For a form, the browser sets the content type itself.
+  const headers: Record<string, string> = form ? {} : { "Content-Type": "application/json" };
   if (apiKey) headers["X-API-Key"] = apiKey;
 
   let response: Response;
@@ -130,7 +140,7 @@ async function request<T>(path: string, { method = "GET", body, params, signal }
     response = await fetch(`${path}?${query}`, {
       method,
       headers,
-      body: body && JSON.stringify(body),
+      body: form ?? (body && JSON.stringify(body)),
       signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]),
     });
   } catch (error) {
@@ -173,8 +183,8 @@ export const api = {
       body: { request_id: requestId, correct },
     }),
   documents: () => request<DocumentInfo[]>("/v1/documents"),
-  addDocument: (name: string, text: string) =>
-    request<{ status: string; chunks: number }>("/v1/documents", { method: "POST", body: { name, text } }),
+  addDocument: (file: File) =>
+    request<{ status: string; chunks: number }>("/v1/documents/upload", { method: "POST", file }),
   deleteDocument: (name: string) =>
     request("/v1/documents/" + encodeURIComponent(name), { method: "DELETE" }),
   clearCache: () => request("/v1/cache", { method: "DELETE" }),

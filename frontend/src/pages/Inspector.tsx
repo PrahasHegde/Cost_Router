@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { Answer, Info } from "../api";
 import { IconButton } from "../components";
-import { BASES, duration, money, percent, reason, shortModel } from "../format";
+import { ago, BASES, duration, money, percent, reason, shortModel, site } from "../format";
 
 /** The path of one answer through the system, what it cost, and its sources. */
 export function Inspector({ answer, info, onClose }: { answer: Answer; info: Info | null; onClose: () => void }) {
@@ -28,7 +28,7 @@ export function Inspector({ answer, info, onClose }: { answer: Answer; info: Inf
       <Cost answer={answer} />
       {answer.sources.length > 0 && (
         <section>
-          <h3>{answer.basis === "none" ? "Closest passages" : "Passages"}</h3>
+          <h3>{answer.sources[0].url ? "Web results" : answer.basis === "none" ? "Closest passages" : "Passages"}</h3>
           {answer.sources.map((source, index) => (
             <details key={source.chunk_id} className="passage" open={index === 0}>
               <summary>
@@ -36,12 +36,18 @@ export function Inspector({ answer, info, onClose }: { answer: Answer; info: Inf
                 <small>{Math.round(source.score * 100)}% match</small>
               </summary>
               <p>{source.text || "The passage is not available."}</p>
+              {source.url && (
+                <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">
+                  Open {site(source.url)}
+                </a>
+              )}
             </details>
           ))}
         </section>
       )}
       {answer.basis === "general" && (
         <p className="note">
+          {answer.router_reason?.includes("web_unavailable") && "The web search failed. "}
           No document was used. The answer comes from what the model learned in training, so it may be outdated.
         </p>
       )}
@@ -98,6 +104,7 @@ function steps(answer: Answer, info: Info | null): Step[] {
     const match =
       answer.cache_similarity === null ? "" : `, ${(answer.cache_similarity * 100).toFixed(1)}% similar question`;
     list.push({ name: "Cache", detail: `Match found${match}`, route: "cache" });
+    if (answer.searched_at) list.push({ name: "Web results", detail: `Found ${ago(answer.searched_at)}` });
     list.push({
       name: "Answer reused",
       detail: `${answer.model ? `Written earlier by ${shortModel(answer.model)}, ` : ""}${duration(answer.latency_ms)}`,
@@ -107,20 +114,35 @@ function steps(answer: Answer, info: Info | null): Step[] {
     return list;
   }
   list.push({ name: "Cache", detail: "No reusable answer" });
+  const codes = answer.router_reason?.split(";") ?? [];
   const found = answer.sources.length;
-  list.push({
-    name: "Document search",
-    detail: found
-      ? `${found} relevant passage${found === 1 ? "" : "s"}`
-      : answer.basis === "general"
-        ? "Nothing that answers this"
-        : "Nothing relevant",
-  });
+  const usedWeb = codes.includes("web_search") || codes.includes("stored_web_results");
+  if (usedWeb) {
+    const results = `${found} result${found === 1 ? "" : "s"}`;
+    list.push({
+      name: "Web search",
+      detail: codes.includes("web_search")
+        ? `${results} found`
+        : `${results} reused${answer.searched_at ? `, found ${ago(answer.searched_at)}` : ""}`,
+    });
+  } else {
+    list.push({
+      name: "Document search",
+      detail: found
+        ? `${found} relevant passage${found === 1 ? "" : "s"}`
+        : answer.basis === "general"
+          ? "Nothing that answers this"
+          : "Nothing relevant",
+    });
+    if (codes.includes("web_unavailable")) list.push({ name: "Web search", detail: "Failed, so it was not used" });
+  }
   if (answer.route === "none") {
     list.push({ name: "Declined", detail: "No model was called", route: "none", final: true });
     return list;
   }
-  const why = reason(answer.router_reason?.replace(/;?escalated/, "") ?? null);
+  const why = reason(
+    codes.filter((c) => !["escalated", "web_search", "stored_web_results", "web_unavailable"].includes(c)).join(";"),
+  );
   list.push({ name: "Routing", detail: why.charAt(0).toUpperCase() + why.slice(1) });
   if (answer.escalated)
     list.push({
@@ -141,8 +163,8 @@ function steps(answer: Answer, info: Info | null): Step[] {
         answer.basis === "none"
           ? BASES.none
           : answer.groundedness === 0
-            ? "A figure in the answer is not in the passages. Check it."
-            : `${Math.round(answer.groundedness * 100)}% of the wording is backed by the passages`,
+            ? "A figure in the answer is not in the sources. Check it."
+            : `${Math.round(answer.groundedness * 100)}% of the wording is backed by the sources`,
       route: answer.route,
       final: true,
     });
